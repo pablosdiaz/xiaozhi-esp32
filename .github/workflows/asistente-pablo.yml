@@ -1,0 +1,53 @@
+name: Compilar asistente
+
+# Compila la versión en español para la Waveshare ESP32-S3-ePaper-1.54 V2.
+on:
+  push:
+    branches:
+      - asistente-pablo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asistente-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    name: Compilar firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Compilar
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python compilar.py
+
+      - name: Preparar archivos
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p salida/por-partes
+          # Completo: se graba en 0x0 y borra el wifi guardado.
+          cp build/merged-binary.bin salida/asistente-completo.bin
+          # Por partes: cada archivo en su dirección, sin tocar los ajustes (NVS).
+          while read -r direccion archivo; do
+            [[ "$direccion" == 0x* ]] || continue
+            cp "build/$archivo" "salida/por-partes/${direccion}_$(basename "$archivo")"
+          done < build/flash_args
+          ls -lR salida
+
+      - name: Subir firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: asistente-${{ github.run_number }}
+          path: salida/
+          if-no-files-found: error
