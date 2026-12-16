@@ -63,3 +63,10 @@ encender y se usa la zona horaria fija de `config.json` (`CONFIG_CLOCK_TIMEZONE_
 La alarma se maneja por voz con `self.alarm.set`, `self.alarm.get`, `self.alarm.snooze` y
 `self.alarm.cancel`. Suena hasta 5 minutos y se corta con cualquiera de los dos botones o al
 iniciar una conversación. Queda guardada en la memoria, pero el aparato tiene que estar encendido.
+
+## Temperatura y humedad
+
+El sensor SHTC3 de la placa se lee una vez por minuto y se muestra debajo de la fecha. Por voz
+responde `self.climate.get`. La placa calienta el sensor: se restan 4 °C, como en el ejemplo de
+Waveshare, y se ajusta la humedad. `self.climate.calibrate` corrige esa diferencia con la
+temperatura de otro termómetro y la guarda en la memoria.

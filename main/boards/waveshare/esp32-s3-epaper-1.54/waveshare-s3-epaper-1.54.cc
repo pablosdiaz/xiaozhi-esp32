@@ -6,6 +6,7 @@
 #include "alarm_clock.h"
 #include "application.h"
 #include "button.h"
+#include "climate_sensor.h"
 #include "codecs/es8311_audio_codec.h"
 #include "config.h"
 #include "wifi_board.h"
@@ -24,6 +25,7 @@ class CustomBoard : public WifiBoard {
     CustomLcdDisplay         *display_;
     BoardPowerBsp            *power_;
     AlarmClock                alarm_clock_;
+    ClimateSensor             climate_sensor_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -157,6 +159,7 @@ class CustomBoard : public WifiBoard {
         InitializeTools();
         InitializeLcdDisplay();
         alarm_clock_.Initialize(display_);
+        climate_sensor_.Initialize(i2c_bus_, display_);
     }
 
     virtual AudioCodec *GetAudioCodec() override {

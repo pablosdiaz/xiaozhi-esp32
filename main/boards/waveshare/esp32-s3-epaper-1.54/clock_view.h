@@ -12,13 +12,14 @@ public:
     void SetVisible(bool visible);
     bool visible() const { return visible_; }
     // Touches only what changed: every invalidation costs an e-paper refresh.
-    void Update(const std::string& time, const std::string& date, const std::string& footer,
-                bool highlight);
+    void Update(const std::string& time, const std::string& date, const std::string& climate,
+                const std::string& footer, bool highlight);
 
 private:
     lv_obj_t* root_ = nullptr;
     lv_obj_t* time_label_ = nullptr;
     lv_obj_t* date_label_ = nullptr;
+    lv_obj_t* climate_label_ = nullptr;
     lv_obj_t* footer_label_ = nullptr;
     bool visible_ = false;
     bool highlight_ = false;

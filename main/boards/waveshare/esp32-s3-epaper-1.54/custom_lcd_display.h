@@ -49,6 +49,8 @@ public:
     void UpdateStatusBar(bool update_all = false) override;
     // Line under the clock, e.g. the next alarm. Highlighted while the alarm rings.
     void SetClockFooter(const std::string& footer, bool ringing);
+    // Room temperature and humidity under the date. Empty hides it.
+    void SetClockClimate(const std::string& climate);
     
 private:
     const custom_lcd_spi_t lcd_spi_data;
@@ -59,6 +61,7 @@ private:
 
     ClockView clock_view_;
     std::string clock_footer_;
+    std::string clock_climate_;
     bool alarm_ringing_ = false;
     bool full_refresh_due_ = false;
     int last_clock_hour_ = -1;

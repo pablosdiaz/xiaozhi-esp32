@@ -23,11 +23,15 @@ void ClockView::Create(lv_obj_t* screen, lv_obj_t* below) {
     time_label_ = lv_label_create(root_);
     lv_obj_set_style_text_font(time_label_, &clock_font_digits, 0);
     lv_label_set_text(time_label_, "");
-    lv_obj_align(time_label_, LV_ALIGN_TOP_MID, 0, 38);
+    lv_obj_align(time_label_, LV_ALIGN_TOP_MID, 0, 32);
 
     date_label_ = lv_label_create(root_);
     lv_label_set_text(date_label_, "");
-    lv_obj_align(date_label_, LV_ALIGN_TOP_MID, 0, 120);
+    lv_obj_align(date_label_, LV_ALIGN_TOP_MID, 0, 107);
+
+    climate_label_ = lv_label_create(root_);
+    lv_label_set_text(climate_label_, "");
+    lv_obj_align(climate_label_, LV_ALIGN_TOP_MID, 0, 134);
 
     footer_label_ = lv_label_create(root_);
     lv_label_set_text(footer_label_, "");
@@ -35,7 +39,7 @@ void ClockView::Create(lv_obj_t* screen, lv_obj_t* below) {
     lv_label_set_long_mode(footer_label_, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(footer_label_, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_ver(footer_label_, 4, 0);
-    lv_obj_align(footer_label_, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_align(footer_label_, LV_ALIGN_BOTTOM_MID, 0, -2);
 }
 
 void ClockView::SetVisible(bool visible) {
@@ -50,13 +54,14 @@ void ClockView::SetVisible(bool visible) {
     }
 }
 
-void ClockView::Update(const std::string& time, const std::string& date, const std::string& footer,
-                       bool highlight) {
+void ClockView::Update(const std::string& time, const std::string& date, const std::string& climate,
+                       const std::string& footer, bool highlight) {
     if (root_ == nullptr) {
         return;
     }
     SetText(time_label_, time);
     SetText(date_label_, date);
+    SetText(climate_label_, climate);
     SetText(footer_label_, footer);
     if (highlight != highlight_) {
         highlight_ = highlight;
