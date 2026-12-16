@@ -53,3 +53,13 @@ python ./scripts/build.py --name esp32-s3-epaper-1.54-v2 waveshare/esp32-s3-epap
 idf.py flash monitor
 ```
 
+
+## Reloj y alarma
+
+En reposo la pantalla muestra la hora, la fecha y la próxima alarma. La hora llega del servidor al
+encender y se usa la zona horaria fija de `config.json` (`CONFIG_CLOCK_TIMEZONE_OFFSET_MINUTES`,
+-180 = Argentina).
+
+La alarma se maneja por voz con `self.alarm.set`, `self.alarm.get`, `self.alarm.snooze` y
+`self.alarm.cancel`. Suena hasta 5 minutos y se corta con cualquiera de los dos botones o al
+iniciar una conversación. Queda guardada en la memoria, pero el aparato tiene que estar encendido.

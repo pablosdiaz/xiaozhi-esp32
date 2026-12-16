@@ -987,6 +987,20 @@ config USE_MULTILINE_CHAT_MESSAGE
         When disabled (default), a single-line horizontally scrolling label
         is shown at the bottom of the screen.
 
+config CLOCK_OVERRIDE_TIMEZONE
+    bool "Use a fixed timezone for the device clock"
+    default n
+    help
+        Ignore the timezone offset sent by the server and use a fixed one.
+
+config CLOCK_TIMEZONE_OFFSET_MINUTES
+    int "Timezone offset in minutes from UTC"
+    depends on CLOCK_OVERRIDE_TIMEZONE
+    range -720 840
+    default 0
+    help
+        For example, -180 for Argentina. Daylight saving time is not applied.
+
 choice WAKE_WORD_TYPE
     prompt "Wake Word Implementation Type"
     default WAKE_WORD_DISABLED

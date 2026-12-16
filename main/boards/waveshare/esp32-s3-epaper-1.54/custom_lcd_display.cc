@@ -1,8 +1,11 @@
 #include <stdio.h>
 #include <esp_lcd_panel_io.h>
 #include <freertos/FreeRTOS.h>
+#include <ctime>
 #include <vector>
 #include <esp_log.h>
+#include "alarm_schedule.h"
+#include "application.h"
 #include "custom_lcd_display.h"
 #include "board.h"
 #include "config.h"
@@ -72,7 +75,15 @@ void CustomLcdDisplay::lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, 
             buffer++;
         }
     }
-    driver->EPD_DisplayPart();
+    if (driver->full_refresh_due_) {
+        // Partial refreshes leave ghosting behind: repaint everything from time to time.
+        driver->full_refresh_due_ = false;
+        driver->EPD_Init();
+        driver->EPD_DisplayPartBaseImage();
+        driver->EPD_Init_Partial();
+    } else {
+        driver->EPD_DisplayPart();
+    }
     lv_disp_flush_ready(disp);
 }
 
@@ -126,6 +137,90 @@ CustomLcdDisplay::CustomLcdDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_p
 
 CustomLcdDisplay::~CustomLcdDisplay() {
     
+}
+
+void CustomLcdDisplay::SetupUI() {
+    LcdDisplay::SetupUI();
+    DisplayLockGuard lock(this);
+    clock_view_.Create(lv_screen_active(), emoji_box_);
+}
+
+void CustomLcdDisplay::SetStatus(const char* status) {
+    DisplayLockGuard lock(this);
+    LcdDisplay::SetStatus(status);
+    UpdateClockView();  // Every state change sets a status
+}
+
+void CustomLcdDisplay::SetChatMessage(const char* role, const char* content) {
+    DisplayLockGuard lock(this);
+    LcdDisplay::SetChatMessage(role, content);
+    if (content != nullptr && content[0] != '\0') {
+        last_message_us_ = esp_timer_get_time();
+    }
+    UpdateClockView();
+}
+
+void CustomLcdDisplay::UpdateStatusBar(bool update_all) {
+    // Hold the lock so one minute change costs a single e-paper refresh.
+    DisplayLockGuard lock(this);
+    LcdDisplay::UpdateStatusBar(update_all);
+    UpdateClockView();
+}
+
+void CustomLcdDisplay::SetClockFooter(const std::string& footer, bool ringing) {
+    DisplayLockGuard lock(this);
+    clock_footer_ = footer;
+    alarm_ringing_ = ringing;
+    UpdateClockView();
+}
+
+// The clock replaces the face while idle; the face returns for conversations and messages.
+void CustomLcdDisplay::UpdateClockView() {
+    constexpr int64_t kMessageDurationUs = 30LL * 1000 * 1000;
+    if (!setup_ui_called_ || emoji_box_ == nullptr) {
+        return;
+    }
+    const time_t now = time(nullptr);
+    const bool message_shown = !lv_obj_has_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);
+    const bool reading_message =
+        message_shown && esp_timer_get_time() - last_message_us_ < kMessageDurationUs;
+    const bool preview_shown = !lv_obj_has_flag(preview_image_, LV_OBJ_FLAG_HIDDEN);
+    const bool visible = Application::GetInstance().GetDeviceState() == kDeviceStateIdle &&
+                         now >= alarm_schedule::kFirstValidTime &&
+                         (alarm_ringing_ || (!reading_message && !preview_shown));
+
+    if (visible) {
+        static const char* const months[] = {"ene", "feb", "mar", "abr", "may", "jun",
+                                             "jul", "ago", "sep", "oct", "nov", "dic"};
+        struct tm local;
+        localtime_r(&now, &local);
+        clock_view_.Update(alarm_schedule::TimeText(now),
+                           std::string(alarm_schedule::WeekdayName(local.tm_wday)) + " " +
+                               std::to_string(local.tm_mday) + " " + months[local.tm_mon],
+                           clock_footer_, alarm_ringing_);
+        if (local.tm_hour != last_clock_hour_ && !alarm_ringing_) {
+            full_refresh_due_ = last_clock_hour_ >= 0;
+            last_clock_hour_ = local.tm_hour;
+        }
+        if (message_shown) {
+            lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
+    if (visible != clock_view_.visible()) {
+        // The status bar repeats the time while idle. Fade it instead of clearing it, so the
+        // status survives if a message takes over.
+        lv_obj_set_style_text_opa(status_label_, visible ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+        clock_view_.SetVisible(visible);
+    }
+    const bool hide_face = visible || preview_shown;
+    if (hide_face != lv_obj_has_flag(emoji_box_, LV_OBJ_FLAG_HIDDEN)) {
+        if (hide_face) {
+            lv_obj_add_flag(emoji_box_, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_remove_flag(emoji_box_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 }
 
 void CustomLcdDisplay::spi_gpio_init() {

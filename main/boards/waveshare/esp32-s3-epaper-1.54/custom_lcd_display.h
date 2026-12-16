@@ -2,6 +2,9 @@
 #define __CUSTOM_LCD_DISPLAY_H__
 
 #include <driver/gpio.h>
+#include <string>
+
+#include "clock_view.h"
 #include "lcd_display.h"
 
 /* Display color */
@@ -39,6 +42,13 @@ public:
     void EPD_Init_Partial();
     void EPD_DisplayPart();
     void EPD_DrawColorPixel(uint16_t x, uint16_t y,uint8_t color);
+
+    void SetupUI() override;
+    void SetStatus(const char* status) override;
+    void SetChatMessage(const char* role, const char* content) override;
+    void UpdateStatusBar(bool update_all = false) override;
+    // Line under the clock, e.g. the next alarm. Highlighted while the alarm rings.
+    void SetClockFooter(const std::string& footer, bool ringing);
     
 private:
     const custom_lcd_spi_t lcd_spi_data;
@@ -46,6 +56,15 @@ private:
     const int Height;
     spi_device_handle_t spi;
     uint8_t *buffer = NULL;
+
+    ClockView clock_view_;
+    std::string clock_footer_;
+    bool alarm_ringing_ = false;
+    bool full_refresh_due_ = false;
+    int last_clock_hour_ = -1;
+    int64_t last_message_us_ = 0;
+
+    void UpdateClockView();
     
     static void lvgl_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * color_p);
     

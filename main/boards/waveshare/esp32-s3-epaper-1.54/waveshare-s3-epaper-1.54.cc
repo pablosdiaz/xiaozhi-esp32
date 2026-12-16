@@ -3,6 +3,7 @@
 #include <driver/spi_common.h>
 #include <esp_lcd_panel_vendor.h>
 #include <esp_log.h>
+#include "alarm_clock.h"
 #include "application.h"
 #include "button.h"
 #include "codecs/es8311_audio_codec.h"
@@ -22,6 +23,7 @@ class CustomBoard : public WifiBoard {
     Button                    pwr_button_;
     CustomLcdDisplay         *display_;
     BoardPowerBsp            *power_;
+    AlarmClock                alarm_clock_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -40,6 +42,9 @@ class CustomBoard : public WifiBoard {
 
     void InitializeButtons() {
         boot_button_.OnClick([this]() {
+            if (alarm_clock_.StopRinging()) {
+                return;
+            }
             auto &app = Application::GetInstance();
             // During startup (before connected), pressing BOOT button enters Wi-Fi config mode without reboot
             if (app.GetDeviceState() == kDeviceStateStarting) {
@@ -48,6 +53,8 @@ class CustomBoard : public WifiBoard {
             }
             app.ToggleChatState();
         });
+
+        pwr_button_.OnClick([this]() { alarm_clock_.StopRinging(); });
 
         pwr_button_.OnLongPress([this]() {
             GetDisplay()->SetChatMessage("system", "OFF");
@@ -149,6 +156,7 @@ class CustomBoard : public WifiBoard {
         InitializeButtons();
         InitializeTools();
         InitializeLcdDisplay();
+        alarm_clock_.Initialize(display_);
     }
 
     virtual AudioCodec *GetAudioCodec() override {
