@@ -83,7 +83,9 @@ sistema, como el código de activación o los errores de red.
 para cargar la clave del bot y vincular el contacto, que tiene que abrir el bot una vez.
 
 Lo que ese contacto le escribe al bot se lee en voz alta: al llegar un mensaje se inicia una
-conversación y el asistente usa `self.telegram.read`. Si está ocupado o suena la alarma, espera.
+conversación y el asistente usa `self.telegram.read`. Durante una
+conversación avisa en la primera pausa y, si no se leyó, lo lee al volver al reposo. Si suena la
+alarma, espera.
 Los mensajes de otras personas se ignoran. Los no leídos se pierden si se apaga el aparato.
 
 La clave del bot es secreta: se guarda solo en la memoria de la placa. **No la pongas en este

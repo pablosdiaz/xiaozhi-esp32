@@ -1382,6 +1382,15 @@ bool Application::UpgradeFirmware(const std::string& url, const std::string& ver
     }
 }
 
+void Application::SendTextInConversation(const std::string& text) {
+    Schedule([this, text]() {
+        if (GetDeviceState() == kDeviceStateListening && protocol_ &&
+            protocol_->IsAudioChannelOpened()) {
+            protocol_->SendWakeWordDetected(text);
+        }
+    });
+}
+
 void Application::WakeWordInvoke(const std::string& wake_word) {
     if (!protocol_) {
         return;

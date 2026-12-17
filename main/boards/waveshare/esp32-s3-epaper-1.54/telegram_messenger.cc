@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "application.h"
+#include "assets/lang_config.h"
 #include "board.h"
 #include "custom_lcd_display.h"
 #include "mcp_server.h"
@@ -32,6 +33,10 @@ constexpr size_t kMaxUnread = 10;
 // Sent to the server as if the user had said it, so the assistant calls self.telegram.read.
 constexpr const char* kReadRequest =
     "Llegó un mensaje nuevo de Telegram. Leémelo en voz alta con self.telegram.read";
+constexpr const char* kNotifyRequest =
+    "Llegó un mensaje nuevo de Telegram. Avisame de quién es y preguntame si quiero que lo leas "
+    "ahora. Si digo que sí, usá self.telegram.read";
+constexpr int kQuietSeconds = 2;
 constexpr uint64_t kSetupUs = 10ULL * 60 * 1000 * 1000;
 constexpr uint64_t kCloseDelayUs = 5ULL * 1000 * 1000;
 
@@ -194,10 +199,12 @@ void TelegramMessenger::ReceiveLoop() {
             current = settings.GetString("token");
             chat = settings.GetString("chat");
         }
-        // Telegram allows one reader per bot, so the setup page goes first. Connecting only while
-        // idle keeps the TLS handshake from disturbing a conversation.
-        if (Application::GetInstance().GetDeviceState() != kDeviceStateIdle || setup_open_ ||
-            current.empty() || chat.empty() || !WifiManager::GetInstance().IsConnected()) {
+        const auto state = Application::GetInstance().GetDeviceState();
+        const bool running = state == kDeviceStateIdle || state == kDeviceStateListening ||
+                             state == kDeviceStateSpeaking;
+        // Telegram allows one reader per bot, so the setup page goes first.
+        if (!running || setup_open_ || current.empty() || chat.empty() ||
+            !WifiManager::GetInstance().IsConnected()) {
             vTaskDelay(pdMS_TO_TICKS(1000));
             continue;
         }
@@ -260,21 +267,39 @@ void TelegramMessenger::OnMessage(std::string text) {
     }
     unread_.push_back(std::move(text));
     UpdateNotice();
+    notified_in_chat_ = false;
+    quiet_seconds_ = 0;
     if (!announce_pending_) {
         announce_pending_ = true;
         esp_timer_start_periodic(announce_timer_, 1000 * 1000);
     }
 }
 
-// Waits for a quiet moment, then starts one conversation in which the assistant reads the
-// messages. If it does not, they stay on the screen and the user can ask for them.
+// Runs every second while there are messages to announce. When idle, starts a conversation in
+// which the assistant reads them. During a conversation it only gives notice, in a pause; whatever
+// is still unread afterwards is read when the device goes back to idle.
 void TelegramMessenger::Announce() {
     auto& app = Application::GetInstance();
     if (!announce_pending_) {
         return;
     }
+    const auto state = app.GetDeviceState();
+    if (!unread_.empty() && state == kDeviceStateListening) {
+        // Never talk over the user
+        quiet_seconds_ = app.GetAudioService().IsVoiceDetected() ? 0 : quiet_seconds_ + 1;
+        if (!notified_in_chat_ && quiet_seconds_ >= kQuietSeconds) {
+            notified_in_chat_ = true;
+            // The sound and the screen give notice even if the server ignores the text
+            display_->ShowNotification("Hay mensaje",
+                                       10000);  // One line: more would cover the face
+            app.PlaySound(Lang::Sounds::OGG_SUCCESS);
+            app.SendTextInConversation(kNotifyRequest);
+        }
+        return;
+    }
+    quiet_seconds_ = 0;
     if (!unread_.empty()) {
-        if (app.GetDeviceState() != kDeviceStateIdle || !may_speak_()) {
+        if (state != kDeviceStateIdle || !may_speak_()) {
             return;
         }
         app.WakeWordInvoke(kReadRequest);

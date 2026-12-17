@@ -43,6 +43,8 @@ private:
     std::deque<std::string> unread_;
     std::string last_read_;
     bool announce_pending_ = false;
+    bool notified_in_chat_ = false;
+    int quiet_seconds_ = 0;
 
     // Setup in progress. Touched only by the HTTP server task while it runs.
     std::string pending_name_;
