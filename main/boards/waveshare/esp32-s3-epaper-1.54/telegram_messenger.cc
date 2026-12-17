@@ -3,7 +3,6 @@
 #include <esp_log.h>
 #include <esp_random.h>
 #include <freertos/FreeRTOS.h>
-#include <freertos/semphr.h>
 #include <freertos/task.h>
 
 #include <cstdio>
@@ -17,6 +16,7 @@
 #include "settings.h"
 #include "telegram_text.h"
 #include "wifi_manager.h"
+#include "worker_task.h"
 
 #define TAG "Telegram"
 
@@ -68,11 +68,6 @@ std::string ChatId(double id) {
     std::snprintf(number, sizeof(number), "%.0f", id);
     return number;
 }
-
-struct TaskWork {
-    std::function<void()> work;
-    SemaphoreHandle_t done;
-};
 }  // namespace
 
 void TelegramMessenger::Initialize(CustomLcdDisplay* display, std::function<bool()> may_speak) {
@@ -160,27 +155,6 @@ TelegramMessenger::ApiResult TelegramMessenger::SendText(const std::string& toke
     cJSON_AddStringToObject(parameters, "chat_id", chat.c_str());
     cJSON_AddStringToObject(parameters, "text", text.c_str());
     return Call(token, "sendMessage", parameters);
-}
-
-// A TLS handshake needs more stack than the main task can spare. Waits for `work` to finish.
-bool TelegramMessenger::RunInTask(std::function<void()> work) {
-    TaskWork task{std::move(work), xSemaphoreCreateBinary()};
-    if (task.done == nullptr) {
-        return false;
-    }
-    const bool created = xTaskCreate(
-                             [](void* arg) {
-                                 auto task = static_cast<TaskWork*>(arg);
-                                 task->work();
-                                 xSemaphoreGive(task->done);
-                                 vTaskDelete(nullptr);
-                             },
-                             "telegram", 8192, &task, 3, nullptr) == pdPASS;
-    if (created) {
-        xSemaphoreTake(task.done, portMAX_DELAY);
-    }
-    vSemaphoreDelete(task.done);
-    return created;
 }
 
 // Runs in its own task for the whole life of the device. One request stays open until a message
@@ -555,7 +529,7 @@ void TelegramMessenger::RegisterTools() {
                 return std::unexpected(std::string("No se envió: el mensaje es demasiado largo."));
             }
             ApiResult result = std::unexpected(ApiError::kNoNetwork);
-            RunInTask([&]() { result = SendText(token, chat, message); });
+            RunInWorkerTask("telegram", [&]() { result = SendText(token, chat, message); });
             if (result) {
                 return ReturnValue("Mensaje enviado a " + name + ".");
             }

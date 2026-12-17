@@ -90,3 +90,9 @@ Los mensajes de otras personas se ignoran. Los no leídos se pierden si se apaga
 
 La clave del bot es secreta: se guarda solo en la memoria de la placa. **No la pongas en este
 repositorio**, que es público, ni en la configuración de compilación.
+
+## Noticias
+
+`self.news.get` lee los 5 primeros títulos de la portada de Infobae o de La Gaceta. Descarga solo el
+comienzo de la página y guarda el resultado 10 minutos. Depende de que los diarios sigan marcando
+los títulos con `<h2>`; los diarios se cambian en `news_reader.h`.

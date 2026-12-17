@@ -58,7 +58,6 @@ private:
                           cJSON* parameters);
     static ApiResult SendText(const std::string& token, const std::string& chat,
                               const std::string& text);
-    static bool RunInTask(std::function<void()> work);
 
     void ReceiveLoop();
     void OnMessage(std::string text);

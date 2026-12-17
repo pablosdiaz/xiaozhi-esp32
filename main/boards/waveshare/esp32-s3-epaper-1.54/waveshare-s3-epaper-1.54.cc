@@ -14,6 +14,7 @@
 #include "custom_lcd_display.h"
 #include "lvgl.h"
 #include "mcp_server.h"
+#include "news_reader.h"
 #include "telegram_messenger.h"
 
 #define TAG "waveshare_epaper_1_54"
@@ -28,6 +29,7 @@ class CustomBoard : public WifiBoard {
     AlarmClock                alarm_clock_;
     ClimateSensor             climate_sensor_;
     TelegramMessenger         telegram_;
+    NewsReader                news_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -163,6 +165,7 @@ class CustomBoard : public WifiBoard {
         alarm_clock_.Initialize(display_);
         climate_sensor_.Initialize(i2c_bus_, display_);
         telegram_.Initialize(display_, [this]() { return !alarm_clock_.IsRinging(); });
+        news_.Initialize();
     }
 
     virtual AudioCodec *GetAudioCodec() override {
