@@ -160,6 +160,8 @@ void CustomLcdDisplay::SetChatMessage(const char* role, const char* content) {
         content = "";
     }
     LcdDisplay::SetChatMessage(role, content);
+    // Notices take the place of the face, see UpdateClockView()
+    lv_obj_align(bottom_bar_, LV_ALIGN_CENTER, 0, 12);
     if (content != nullptr && content[0] != '\0') {
         last_message_us_ = esp_timer_get_time();
     }
@@ -234,7 +236,8 @@ void CustomLcdDisplay::UpdateClockView() {
         lv_obj_set_style_text_opa(status_label_, visible ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
         clock_view_.SetVisible(visible);
     }
-    const bool hide_face = visible || preview_shown;
+    const bool hide_face =
+        visible || preview_shown || !lv_obj_has_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);
     if (hide_face != lv_obj_has_flag(emoji_box_, LV_OBJ_FLAG_HIDDEN)) {
         if (hide_face) {
             lv_obj_add_flag(emoji_box_, LV_OBJ_FLAG_HIDDEN);

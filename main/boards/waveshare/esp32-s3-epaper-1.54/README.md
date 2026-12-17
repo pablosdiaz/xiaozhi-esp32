@@ -74,7 +74,7 @@ temperatura de otro termómetro y la guarda en la memoria.
 ## Texto en pantalla
 
 La conversación no se transcribe, para que el texto no tape la cara. Solo se muestran los avisos del
-sistema, como el código de activación o los errores de red.
+sistema, como el código de activación o los errores de red, que ocupan el lugar de la cara.
 
 ## Mensajes a Telegram
 
@@ -84,8 +84,8 @@ para cargar la clave del bot y vincular el contacto, que tiene que abrir el bot 
 
 Lo que ese contacto le escribe al bot se lee en voz alta: al llegar un mensaje se inicia una
 conversación y el asistente usa `self.telegram.read`. Durante una
-conversación avisa en la primera pausa y, si no se leyó, lo lee al volver al reposo. Si suena la
-alarma, espera.
+conversación avisa con un sonido y "Hay mensaje" en la primera pausa, y si no se leyó lo lee al
+volver al reposo. Si suena la alarma, espera.
 Los mensajes de otras personas se ignoran. Los no leídos se pierden si se apaga el aparato.
 
 La clave del bot es secreta: se guarda solo en la memoria de la placa. **No la pongas en este
