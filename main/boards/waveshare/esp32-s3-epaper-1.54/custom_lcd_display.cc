@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <esp_lcd_panel_io.h>
 #include <freertos/FreeRTOS.h>
+#include <cstring>
 #include <ctime>
 #include <vector>
 #include <esp_log.h>
@@ -153,6 +154,11 @@ void CustomLcdDisplay::SetStatus(const char* status) {
 
 void CustomLcdDisplay::SetChatMessage(const char* role, const char* content) {
     DisplayLockGuard lock(this);
+    // The transcription covers the face on this small screen. Only system notices are shown,
+    // such as the activation code or network errors; speech also clears an old notice.
+    if (strcmp(role, "system") != 0) {
+        content = "";
+    }
     LcdDisplay::SetChatMessage(role, content);
     if (content != nullptr && content[0] != '\0') {
         last_message_us_ = esp_timer_get_time();

@@ -70,3 +70,8 @@ El sensor SHTC3 de la placa se lee una vez por minuto y se muestra debajo de la 
 responde `self.climate.get`. La placa calienta el sensor: se restan 4 °C, como en el ejemplo de
 Waveshare, y se ajusta la humedad. `self.climate.calibrate` corrige esa diferencia con la
 temperatura de otro termómetro y la guarda en la memoria.
+
+## Texto en pantalla
+
+La conversación no se transcribe, para que el texto no tape la cara. Solo se muestran los avisos del
+sistema, como el código de activación o los errores de red.
