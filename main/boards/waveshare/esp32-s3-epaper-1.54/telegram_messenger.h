@@ -11,6 +11,7 @@
 #include <string>
 
 #include "cjson_utils.h"
+#include "voice_recorder.h"
 
 class CustomLcdDisplay;
 class Http;
@@ -26,6 +27,9 @@ class TelegramMessenger {
 public:
     // `may_speak` tells whether an incoming message may start a conversation right now.
     void Initialize(CustomLcdDisplay* display, std::function<bool()> may_speak);
+    // Safe from any task. Sends or discards the voice message being recorded; false if none is.
+    bool FinishRecording(bool send) { return recorder_.Finish(send); }
+    bool IsRecording() const { return recorder_.IsRecording(); }
 
 private:
     enum class ApiError { kNoNetwork, kUnconfirmed, kUnauthorized, kRejected };
@@ -35,7 +39,10 @@ private:
     httpd_handle_t server_ = nullptr;
     esp_timer_handle_t close_timer_ = nullptr;
     esp_timer_handle_t announce_timer_ = nullptr;
+    esp_timer_handle_t result_timer_ = nullptr;
     std::function<bool()> may_speak_;
+    VoiceRecorder recorder_;
+    std::string voice_status_;  // Progress of an outgoing voice message, for the screen
     std::atomic<bool> setup_open_ = false;
     std::string setup_address_;
 
@@ -51,6 +58,8 @@ private:
     bool announce_pending_ = false;
     bool reading_requested_ = false;  // The assistant was already asked to read the unread texts
     bool play_requested_ = false;     // The user asked for a voice message in a conversation
+    bool play_answered_ = false;      // The assistant spoke after that request
+    int play_waited_seconds_ = 0;
     int play_attempts_ = 0;
     bool notified_ = false;
     int quiet_seconds_ = 0;
@@ -65,8 +74,14 @@ private:
     static ApiResult Call(const std::string& token, const char* method, cJSON* parameters);
     static ApiResult Call(Http& http, int timeout_ms, const std::string& token, const char* method,
                           cJSON* parameters);
+    static ApiResult Post(Http& http, int timeout_ms, const std::string& token, const char* method,
+                          const char* content_type, std::string body);
     static ApiResult SendText(const std::string& token, const std::string& chat,
                               const std::string& text);
+
+    static ApiResult SendVoice(const std::string& ogg, int seconds);
+    void OnRecorded(VoiceRecorder::Result result, std::string ogg, int seconds);
+    void ShowVoiceResult(const char* status, bool success);
 
     void ReceiveLoop();
     void OnMessage(Message message);

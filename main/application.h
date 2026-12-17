@@ -114,6 +114,11 @@ public:
     void WakeWordInvoke(const std::string& wake_word);
     // Streams a mono Ogg Opus file. Call it from the main task; false if the device is not idle.
     bool PlayAudioUrl(std::string audio_url);
+    // Hands the Opus packets of the microphone to `sink` instead of the server, while idle. Any
+    // other state ends the capture. Call these from the main task, where `sink` also runs.
+    bool StartAudioCapture(std::function<void(std::vector<uint8_t>&& payload)> sink);
+    void StopAudioCapture();
+    bool IsCapturingAudio() const { return capture_sink_ != nullptr; }
     bool UpgradeFirmware(const std::string& url, const std::string& version = "");
     bool CanEnterSleepMode();
     void SendMcpMessage(const std::string& payload);
@@ -148,6 +153,7 @@ private:
     AudioService audio_service_;
     NotifyPlayer notify_player_;
     uint32_t notification_playback_id_ = 0;
+    std::function<void(std::vector<uint8_t>&& payload)> capture_sink_;
     std::unique_ptr<Ota> ota_;
 
     std::function<void(const std::string&)> mcp_broadcast_callback_;

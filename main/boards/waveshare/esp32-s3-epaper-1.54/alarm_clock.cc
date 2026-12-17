@@ -31,8 +31,9 @@ std::string_view AlarmSound() {
 }
 }  // namespace
 
-void AlarmClock::Initialize(CustomLcdDisplay* display) {
+void AlarmClock::Initialize(CustomLcdDisplay* display, std::function<bool()> may_ring) {
     display_ = display;
+    may_ring_ = std::move(may_ring);
     RegisterTools();
 
     esp_timer_create_args_t args = {
@@ -128,7 +129,7 @@ void AlarmClock::Tick() {
 
     // An alarm that falls due during a conversation waits for it to end.
     const bool due = (next_ != 0 && now >= next_) || (snooze_ != 0 && now >= snooze_);
-    if (due && idle) {
+    if (due && idle && may_ring_()) {
         StartRinging(now);
     }
 }

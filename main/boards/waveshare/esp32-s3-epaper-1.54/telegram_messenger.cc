@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 
 #include "application.h"
 #include "assets/lang_config.h"
@@ -28,6 +29,8 @@ constexpr int kTimeoutMs = 8000;
 constexpr size_t kMaxMessageBytes = 3500;  // Telegram allows 4096 characters
 constexpr size_t kMaxNameBytes = 40;
 constexpr size_t kMaxFormBytes = 1024;
+constexpr int kUploadTimeoutMs = 20000;
+constexpr uint64_t kResultUs = 15ULL * 1000 * 1000;
 constexpr int kPollSeconds = 25;
 constexpr int kRetryMs = 15000;
 constexpr size_t kMaxUnread = 10;
@@ -36,6 +39,7 @@ constexpr size_t kMaxUnread = 10;
 constexpr const char* kReadPhrase = "Leer mensajes";
 constexpr int kQuietSeconds = 2;
 constexpr int kPlayAttempts = 3;
+constexpr int kAnswerSeconds = 5;
 constexpr uint64_t kSetupUs = 10ULL * 60 * 1000 * 1000;
 constexpr uint64_t kCloseDelayUs = 5ULL * 1000 * 1000;
 
@@ -94,6 +98,22 @@ void TelegramMessenger::Initialize(CustomLcdDisplay* display, std::function<bool
     };
     args.name = "telegram_read";
     ESP_ERROR_CHECK(esp_timer_create(&args, &announce_timer_));
+
+    args.callback = [](void* arg) {
+        auto self = static_cast<TelegramMessenger*>(arg);
+        Application::GetInstance().Schedule([self]() {
+            self->voice_status_.clear();
+            self->UpdateNotice();
+        });
+    };
+    args.name = "telegram_result";
+    ESP_ERROR_CHECK(esp_timer_create(&args, &result_timer_));
+
+    recorder_.Initialize(
+        may_speak_, [this]() { UpdateNotice(); },
+        [this](VoiceRecorder::Result result, std::string ogg, int seconds) {
+            OnRecorded(result, std::move(ogg), seconds);
+        });
     RegisterTools();
 
     if (xTaskCreate(
@@ -128,9 +148,15 @@ TelegramMessenger::ApiResult TelegramMessenger::Call(Http& http, int timeout_ms,
     if (!body) {
         return std::unexpected(ApiError::kNoNetwork);
     }
+    return Post(http, timeout_ms, token, method, "application/json", body.get());
+}
+
+TelegramMessenger::ApiResult TelegramMessenger::Post(Http& http, int timeout_ms,
+                                                     const std::string& token, const char* method,
+                                                     const char* content_type, std::string body) {
     http.SetTimeout(timeout_ms);
-    http.SetHeader("Content-Type", "application/json");
-    http.SetContent(std::string(body.get()));
+    http.SetHeader("Content-Type", content_type);
+    http.SetContent(std::move(body));
     if (!http.Open("POST", "https://api.telegram.org/bot" + token + "/" + method)) {
         ESP_LOGE(TAG, "%s: could not connect", method);
         return std::unexpected(ApiError::kNoNetwork);
@@ -157,6 +183,94 @@ TelegramMessenger::ApiResult TelegramMessenger::SendText(const std::string& toke
     cJSON_AddStringToObject(parameters, "chat_id", chat.c_str());
     cJSON_AddStringToObject(parameters, "text", text.c_str());
     return Call(token, "sendMessage", parameters);
+}
+
+TelegramMessenger::ApiResult TelegramMessenger::SendVoice(const std::string& ogg, int seconds) {
+    std::string token, chat;
+    {
+        Settings settings("telegram");
+        token = settings.GetString("token");
+        chat = settings.GetString("chat");
+    }
+    auto network = Board::GetInstance().GetNetwork();
+    if (network == nullptr) {
+        return std::unexpected(ApiError::kNoNetwork);
+    }
+    const std::string boundary = "----XiaoZhiVoiceMessage";
+    std::string body;
+    body.reserve(ogg.size() + 512);
+    auto field = [&](const char* name, const std::string& value) {
+        body += "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name +
+                "\"\r\n\r\n" + value + "\r\n";
+    };
+    field("chat_id", chat);
+    field("duration", std::to_string(seconds));
+    body += "--" + boundary +
+            "\r\nContent-Disposition: form-data; name=\"voice\"; filename=\"voice.ogg\"\r\n"
+            "Content-Type: audio/ogg\r\n\r\n";
+    body += ogg;
+    body += "\r\n--" + boundary + "--\r\n";
+
+    auto http = network->CreateHttp(4);
+    auto result = Post(*http, kUploadTimeoutMs, token, "sendVoice",
+                       ("multipart/form-data; boundary=" + boundary).c_str(), std::move(body));
+    http->Close();
+    return result;
+}
+
+void TelegramMessenger::OnRecorded(VoiceRecorder::Result result, std::string ogg, int seconds) {
+    if (result != VoiceRecorder::Result::kRecorded) {
+        ShowVoiceResult(
+            result == VoiceRecorder::Result::kNoSpeech ? "No se oyó nada" : "Audio cancelado",
+            false);
+        return;
+    }
+    voice_status_ = "Enviando audio";
+    esp_timer_stop(result_timer_);
+    UpdateNotice();
+
+    // Uploading may take many seconds, so nothing waits for it
+    struct Upload {
+        TelegramMessenger* self;
+        std::string ogg;
+        int seconds;
+    };
+    auto upload = new Upload{this, std::move(ogg), seconds};
+    if (xTaskCreate(
+            [](void* arg) {
+                {
+                    std::unique_ptr<Upload> upload(static_cast<Upload*>(arg));
+                    auto result = SendVoice(upload->ogg, upload->seconds);
+                    if (!result && result.error() == ApiError::kNoNetwork) {
+                        vTaskDelay(pdMS_TO_TICKS(3000));
+                        result = SendVoice(upload->ogg, upload->seconds);
+                    }
+                    const char* status = result ? "Audio enviado"
+                                         : result.error() == ApiError::kUnconfirmed
+                                             ? "Audio: no se sabe"
+                                             : "Audio NO enviado";
+                    Application::GetInstance().Schedule(
+                        [self = upload->self, status, success = result.has_value()]() {
+                            self->ShowVoiceResult(status, success);
+                        });
+                }
+                vTaskDelete(nullptr);
+            },
+            "telegram_tx", 8192, upload, 3, nullptr) != pdPASS) {
+        delete upload;
+        ShowVoiceResult("Audio NO enviado", false);
+    }
+}
+
+void TelegramMessenger::ShowVoiceResult(const char* status, bool success) {
+    auto& app = Application::GetInstance();
+    voice_status_ = status;
+    UpdateNotice();
+    if (app.GetDeviceState() == kDeviceStateIdle && may_speak_() && !recorder_.IsRecording()) {
+        app.PlaySound(success ? Lang::Sounds::OGG_SUCCESS : Lang::Sounds::OGG_EXCLAMATION);
+    }
+    esp_timer_stop(result_timer_);
+    esp_timer_start_once(result_timer_, kResultUs);
 }
 
 // Runs in its own task for the whole life of the device. One request stays open until a message
@@ -267,7 +381,7 @@ void TelegramMessenger::StartAnnouncing() {
 // conversation. Texts it did not read stay on the screen.
 void TelegramMessenger::Announce() {
     auto& app = Application::GetInstance();
-    if (!announce_pending_) {
+    if (!announce_pending_ || recorder_.IsBusy()) {
         return;
     }
     const auto next = std::find_if(unread_.begin(), unread_.end(), [this](const Message& message) {
@@ -284,7 +398,11 @@ void TelegramMessenger::Announce() {
     // Never talk over the user
     const bool pause = state == kDeviceStateListening && !app.GetAudioService().IsVoiceDetected();
     quiet_seconds_ = idle || pause ? quiet_seconds_ + 1 : 0;
-    if (pause && play_requested_) {
+    if (play_requested_) {
+        ++play_waited_seconds_;
+        play_answered_ = play_answered_ || state == kDeviceStateSpeaking;
+    }
+    if (pause && play_requested_ && (play_answered_ || play_waited_seconds_ > kAnswerSeconds)) {
         app.ToggleChatState();  // Ends the conversation: the speaker is needed for the message
         return;
     }
@@ -366,7 +484,11 @@ std::string TelegramMessenger::TakeUnreadTexts() {
 }
 
 void TelegramMessenger::UpdateNotice() {
-    if (!setup_address_.empty()) {
+    if (recorder_.IsRecording()) {
+        display_->SetClockNotice("Hablá ahora", "Botón: enviar");
+    } else if (!voice_status_.empty()) {
+        display_->SetClockNotice("Telegram", voice_status_);
+    } else if (!setup_address_.empty()) {
         display_->SetClockNotice("Telegram en:", setup_address_);
     } else if (!unread_.empty()) {
         const char* title = unread_.size() > 1              ? "Mensajes de"
@@ -624,6 +746,37 @@ void TelegramMessenger::RegisterTools() {
         });
 
     server.AddTool(
+        "self.telegram.send_voice",
+        "Graba la voz del usuario y la manda por Telegram como mensaje de voz. Usala cuando diga "
+        "'mandale un audio a Pablo', 'mensaje de voz' o que quiere que escuchen su voz. Si solo "
+        "pide mandar un mensaje, usá `self.telegram.send`.\n"
+        "`recipient`: nombre del destinatario tal como lo dijo.\n"
+        "La grabación empieza cuando termina esta conversación, que se cierra sola. Contestá solo "
+        "'Hablá después del tono' y no hagas preguntas. No digas que se envió: el resultado "
+        "aparece en la pantalla.",
+        PropertyList({Property("recipient", kPropertyTypeString)}),
+        [this](const PropertyList& properties) -> ToolResult {
+            std::string chat, name;
+            {
+                Settings settings("telegram");
+                chat = settings.GetString("chat");
+                name = settings.GetString("name");
+            }
+            if (chat.empty()) {
+                return std::unexpected(
+                    std::string("Telegram todavía no está configurado. Decile al usuario que diga "
+                                "'configurar Telegram'."));
+            }
+            if (!IsSamePerson(properties["recipient"].value<std::string>(), name)) {
+                return std::unexpected("No se graba. El único contacto configurado es " + name +
+                                       ".");
+            }
+            recorder_.Request();
+            return ReturnValue("La grabación para " + name +
+                               " empieza con un tono al cerrar la conversación.");
+        });
+
+    server.AddTool(
         "self.telegram.read",
         "Devuelve los mensajes de Telegram recibidos sin leer. Si el usuario dice 'Leer mensajes', "
         "llamala enseguida, sin saludar ni preguntar nada antes. Usala también cuando pregunte si "
@@ -674,6 +827,8 @@ void TelegramMessenger::RegisterTools() {
                 UpdateNotice();
             }
             play_requested_ = true;
+            play_answered_ = false;
+            play_waited_seconds_ = 0;
             notified_ = true;  // The user already knows
             play_attempts_ = 0;
             StartAnnouncing();

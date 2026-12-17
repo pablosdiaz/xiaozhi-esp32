@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include "alarm_schedule.h"
@@ -14,13 +15,15 @@ class CustomLcdDisplay;
 // without network. All state belongs to the main task except `ringing_`.
 class AlarmClock {
 public:
-    void Initialize(CustomLcdDisplay* display);
+    // `may_ring` can hold a due alarm for a moment.
+    void Initialize(CustomLcdDisplay* display, std::function<bool()> may_ring);
     // Safe from any task, e.g. a button callback. Returns false when nothing was ringing.
     bool StopRinging();
     bool IsRinging() const { return ringing_; }
 
 private:
     CustomLcdDisplay* display_ = nullptr;
+    std::function<bool()> may_ring_;
     esp_timer_handle_t timer_ = nullptr;
     std::atomic<bool> tick_pending_ = false;
     std::atomic<bool> ringing_ = false;

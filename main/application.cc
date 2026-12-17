@@ -263,6 +263,10 @@ void Application::Run() {
 
         if (bits & MAIN_EVENT_SEND_AUDIO) {
             while (auto packet = audio_service_.PopPacketFromSendQueue()) {
+                if (capture_sink_) {
+                    capture_sink_(std::move(packet->payload));
+                    continue;
+                }
                 if (protocol_ && !protocol_->SendAudio(std::move(packet))) {
                     // Drop the remaining packets. Leaving them in the queue would
                     // stall the Opus codec task (it waits for queue space), which in
@@ -1036,6 +1040,9 @@ void Application::HandleStateChangedEvent() {
     // Any state change invalidates a pending deferred listening start;
     // the Listening case below re-arms it when needed.
     pending_listening_start_ = false;
+    if (new_state != kDeviceStateIdle) {
+        capture_sink_ = nullptr;
+    }
 
     auto& board = Board::GetInstance();
     auto display = board.GetDisplay();
@@ -1259,6 +1266,27 @@ void Application::StartNotification(std::string audio_url, std::vector<NotifySub
     if (!started) {
         ESP_LOGE(TAG, "Failed to start notification playback");
         StopNotification();
+    }
+}
+
+bool Application::StartAudioCapture(std::function<void(std::vector<uint8_t>&& payload)> sink) {
+    if (GetDeviceState() != kDeviceStateIdle || notify_player_.IsBusy() || capture_sink_) {
+        return false;
+    }
+    audio_service_.EnableWakeWordDetection(false);
+    while (audio_service_.PopPacketFromSendQueue()) {
+        // Discard microphone audio left over from a previous conversation.
+    }
+    capture_sink_ = std::move(sink);
+    audio_service_.EnableVoiceProcessing(true);
+    return true;
+}
+
+void Application::StopAudioCapture() {
+    capture_sink_ = nullptr;
+    if (GetDeviceState() == kDeviceStateIdle) {
+        audio_service_.EnableVoiceProcessing(false);
+        audio_service_.EnableWakeWordDetection(true);
     }
 }
 

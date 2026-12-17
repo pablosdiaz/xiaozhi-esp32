@@ -48,7 +48,7 @@ class CustomBoard : public WifiBoard {
 
     void InitializeButtons() {
         boot_button_.OnClick([this]() {
-            if (alarm_clock_.StopRinging()) {
+            if (alarm_clock_.StopRinging() || telegram_.FinishRecording(true)) {
                 return;
             }
             auto &app = Application::GetInstance();
@@ -60,7 +60,11 @@ class CustomBoard : public WifiBoard {
             app.ToggleChatState();
         });
 
-        pwr_button_.OnClick([this]() { alarm_clock_.StopRinging(); });
+        pwr_button_.OnClick([this]() {
+            if (!alarm_clock_.StopRinging()) {
+                telegram_.FinishRecording(false);
+            }
+        });
 
         pwr_button_.OnLongPress([this]() {
             GetDisplay()->SetChatMessage("system", "OFF");
@@ -162,7 +166,7 @@ class CustomBoard : public WifiBoard {
         InitializeButtons();
         InitializeTools();
         InitializeLcdDisplay();
-        alarm_clock_.Initialize(display_);
+        alarm_clock_.Initialize(display_, [this]() { return !telegram_.IsRecording(); });
         climate_sensor_.Initialize(i2c_bus_, display_);
         telegram_.Initialize(display_, [this]() { return !alarm_clock_.IsRinging(); });
         news_.Initialize();

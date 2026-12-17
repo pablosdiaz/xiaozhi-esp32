@@ -89,6 +89,9 @@ volver al reposo. Si suena la alarma, espera.
 Los mensajes de voz se reproducen directamente, y `self.telegram.play_voice` los repite.
 Los mensajes de otras personas se ignoran. Los no leídos se pierden si se apaga el aparato.
 
+`self.telegram.send_voice` graba hasta 60 segundos con el micrófono y los manda como mensaje de voz.
+Termina con 4 segundos de silencio o con BOOT; el botón de encendido cancela.
+
 La clave del bot es secreta: se guarda solo en la memoria de la placa. **No la pongas en este
 repositorio**, que es público, ni en la configuración de compilación.
 
