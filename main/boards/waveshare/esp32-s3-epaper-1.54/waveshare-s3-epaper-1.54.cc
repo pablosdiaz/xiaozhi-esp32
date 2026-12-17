@@ -14,6 +14,7 @@
 #include "custom_lcd_display.h"
 #include "lvgl.h"
 #include "mcp_server.h"
+#include "ir_remote.h"
 #include "news_reader.h"
 #include "telegram_messenger.h"
 
@@ -30,6 +31,7 @@ class CustomBoard : public WifiBoard {
     ClimateSensor             climate_sensor_;
     TelegramMessenger         telegram_;
     NewsReader                news_;
+    IrRemote                  ir_remote_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -170,6 +172,7 @@ class CustomBoard : public WifiBoard {
         climate_sensor_.Initialize(i2c_bus_, display_);
         telegram_.Initialize(display_, [this]() { return !alarm_clock_.IsRinging(); });
         news_.Initialize();
+        ir_remote_.Initialize({IR_EMITTER_GPIO, IR_RECEIVER_GPIO}, display_, BoardPowerBsp::HoldLed);
     }
 
     virtual AudioCodec *GetAudioCodec() override {

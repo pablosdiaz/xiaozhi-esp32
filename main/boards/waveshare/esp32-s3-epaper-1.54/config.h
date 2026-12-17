@@ -38,6 +38,10 @@
 #define Audio_PWR_PIN   GPIO_NUM_42
 #define VBAT_PWR_PIN    GPIO_NUM_17
  
+// Infrared modules on the expansion header, see README.md
+#define IR_EMITTER_GPIO  GPIO_NUM_1
+#define IR_RECEIVER_GPIO GPIO_NUM_2
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY  false

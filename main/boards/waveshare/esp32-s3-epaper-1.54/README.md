@@ -100,3 +100,21 @@ repositorio**, que es público, ni en la configuración de compilación.
 `self.news.get` lee los 5 primeros títulos de la portada de Infobae o de La Gaceta. Descarga solo el
 comienzo de la página y guarda el resultado 10 minutos. Depende de que los diarios sigan marcando
 los títulos con `<h2>`; los diarios se cambian en `news_reader.h`.
+
+## Control remoto infrarrojo
+
+Aprende botones de cualquier control infrarrojo (`self.ir.learn`) y los repite (`self.ir.send`).
+Guarda la señal tal como llega, así que no depende del protocolo. No sirve para controles por radio
+o Bluetooth.
+
+Conexión en el conector J1, numerado según el esquema de Waveshare:
+
+| Módulo | Pin del módulo | Pin de la placa |
+| --- | --- | --- |
+| Receptor KY-022 | S | GP2 (J1-3) |
+| Receptor KY-022 | + (el del medio) | 3V3 (J1-4) |
+| Receptor KY-022 | - | GND (J1-6) |
+| Emisor KY-005 | S | GP1 (J1-1) |
+| Emisor KY-005 | - | GP3 (J1-5), el del LED verde, que hace de masa al enviar; también puede ir a GND |
+
+**El receptor no va a VSYS (J1-2):** puede tener 5 V y dañar la entrada GP2.

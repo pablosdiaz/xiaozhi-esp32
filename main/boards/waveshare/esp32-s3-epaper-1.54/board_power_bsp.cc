@@ -3,6 +3,8 @@
 #include <freertos/FreeRTOS.h>
 #include "board_power_bsp.h"
 
+std::atomic<bool> BoardPowerBsp::led_held_ = false;
+
 void BoardPowerBsp::PowerLedTask(void *arg) {
     gpio_config_t gpio_conf = {};
     gpio_conf.intr_type     = GPIO_INTR_DISABLE;
@@ -14,7 +16,7 @@ void BoardPowerBsp::PowerLedTask(void *arg) {
     for (;;) {
         gpio_set_level(GPIO_NUM_3, 0);
         vTaskDelay(pdMS_TO_TICKS(200));
-        gpio_set_level(GPIO_NUM_3, 1);
+        gpio_set_level(GPIO_NUM_3, led_held_ ? 0 : 1);
         // 不需要频繁闪烁，间隔指示效果更好
         vTaskDelay(pdMS_TO_TICKS(4800));
     }
@@ -32,6 +34,12 @@ BoardPowerBsp::BoardPowerBsp(int epdPowerPin, int audioPowerPin, int vbatPowerPi
 }
 
 BoardPowerBsp::~BoardPowerBsp() {
+}
+
+void BoardPowerBsp::HoldLed(bool hold) {
+    led_held_ = hold;
+    vTaskDelay(1);  // The task may be about to write the previous level
+    gpio_set_level(GPIO_NUM_3, hold ? 0 : 1);
 }
 
 void BoardPowerBsp::PowerEpdOn() {
