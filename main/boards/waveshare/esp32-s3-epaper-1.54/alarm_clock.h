@@ -17,6 +17,7 @@ public:
     void Initialize(CustomLcdDisplay* display);
     // Safe from any task, e.g. a button callback. Returns false when nothing was ringing.
     bool StopRinging();
+    bool IsRinging() const { return ringing_; }
 
 private:
     CustomLcdDisplay* display_ = nullptr;

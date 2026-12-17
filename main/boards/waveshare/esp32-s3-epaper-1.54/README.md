@@ -82,5 +82,9 @@ sistema, como el código de activación o los errores de red.
 `self.telegram.setup` ("configurar Telegram") abre durante 10 minutos una página en la red local
 para cargar la clave del bot y vincular el contacto, que tiene que abrir el bot una vez.
 
+Lo que ese contacto le escribe al bot se lee en voz alta: al llegar un mensaje se inicia una
+conversación y el asistente usa `self.telegram.read`. Si está ocupado o suena la alarma, espera.
+Los mensajes de otras personas se ignoran. Los no leídos se pierden si se apaga el aparato.
+
 La clave del bot es secreta: se guarda solo en la memoria de la placa. **No la pongas en este
 repositorio**, que es público, ni en la configuración de compilación.

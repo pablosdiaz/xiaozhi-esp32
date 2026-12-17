@@ -162,7 +162,7 @@ class CustomBoard : public WifiBoard {
         InitializeLcdDisplay();
         alarm_clock_.Initialize(display_);
         climate_sensor_.Initialize(i2c_bus_, display_);
-        telegram_.Initialize(display_);
+        telegram_.Initialize(display_, [this]() { return !alarm_clock_.IsRinging(); });
     }
 
     virtual AudioCodec *GetAudioCodec() override {
