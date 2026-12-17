@@ -112,6 +112,8 @@ public:
 
     void Reboot();
     void WakeWordInvoke(const std::string& wake_word);
+    // Streams a mono Ogg Opus file. Call it from the main task; false if the device is not idle.
+    bool PlayAudioUrl(std::string audio_url);
     bool UpgradeFirmware(const std::string& url, const std::string& version = "");
     bool CanEnterSleepMode();
     void SendMcpMessage(const std::string& payload);

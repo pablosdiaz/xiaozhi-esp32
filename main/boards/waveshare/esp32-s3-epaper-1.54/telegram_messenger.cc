@@ -5,6 +5,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -34,6 +35,7 @@ constexpr size_t kMaxUnread = 10;
 // wake words, do not send long texts"), so the rest is explained in self.telegram.read.
 constexpr const char* kReadPhrase = "Leer mensajes";
 constexpr int kQuietSeconds = 2;
+constexpr int kPlayAttempts = 3;
 constexpr uint64_t kSetupUs = 10ULL * 60 * 1000 * 1000;
 constexpr uint64_t kCloseDelayUs = 5ULL * 1000 * 1000;
 
@@ -172,7 +174,7 @@ void TelegramMessenger::ReceiveLoop() {
         }
         const auto state = Application::GetInstance().GetDeviceState();
         const bool running = state == kDeviceStateIdle || state == kDeviceStateListening ||
-                             state == kDeviceStateSpeaking;
+                             state == kDeviceStateSpeaking || state == kDeviceStateNotifying;
         // Telegram allows one reader per bot, so the setup page goes first.
         if (!running || setup_open_ || current.empty() || chat.empty() ||
             !WifiManager::GetInstance().IsConnected()) {
@@ -215,15 +217,21 @@ void TelegramMessenger::ReceiveLoop() {
             if (!cJSON_IsNumber(from) || ChatId(from->valuedouble) != chat) {
                 continue;
             }
+            Message content;
+            const cJSON* voice =
+                cJSON_GetObjectItem(cJSON_GetObjectItem(message, "voice"), "file_id");
             const cJSON* text = cJSON_GetObjectItem(message, "text");
             if (!cJSON_IsString(text)) {
                 text = cJSON_GetObjectItem(message, "caption");
             }
-            std::string content =
-                cJSON_IsString(text)
-                    ? text->valuestring
-                    : "(mandó una foto, un audio u otro archivo que no puedo leer)";
-            if (content.starts_with("/start")) {
+            if (cJSON_IsString(voice)) {
+                content.voice = voice->valuestring;
+            } else if (cJSON_IsString(text)) {
+                content.text = text->valuestring;
+            } else {
+                content.text = "(mandó una foto u otro archivo que no puedo mostrar)";
+            }
+            if (content.text.starts_with("/start")) {
                 continue;
             }
             Application::GetInstance().Schedule(
@@ -232,13 +240,20 @@ void TelegramMessenger::ReceiveLoop() {
     }
 }
 
-void TelegramMessenger::OnMessage(std::string text) {
+void TelegramMessenger::OnMessage(Message message) {
     if (unread_.size() >= kMaxUnread) {
         unread_.pop_front();
     }
-    unread_.push_back(std::move(text));
+    if (message.voice.empty()) {
+        reading_requested_ = false;
+    }
+    unread_.push_back(std::move(message));
     UpdateNotice();
     notified_ = false;
+    StartAnnouncing();
+}
+
+void TelegramMessenger::StartAnnouncing() {
     quiet_seconds_ = 0;
     if (!announce_pending_) {
         announce_pending_ = true;
@@ -247,15 +262,20 @@ void TelegramMessenger::OnMessage(std::string text) {
 }
 
 // Runs every second while there are messages to announce. In a conversation it only gives notice,
-// with a sound and on the screen, in a pause. When idle it gives notice and then starts a
-// conversation in which the assistant reads them.
+// with a sound and on the screen, in a pause. When idle it gives notice and then goes through the
+// messages in order: voice messages are played here, texts are read by the assistant in a
+// conversation. Texts it did not read stay on the screen.
 void TelegramMessenger::Announce() {
     auto& app = Application::GetInstance();
     if (!announce_pending_) {
         return;
     }
-    if (unread_.empty()) {
+    const auto next = std::find_if(unread_.begin(), unread_.end(), [this](const Message& message) {
+        return !message.voice.empty() || !reading_requested_;
+    });
+    if (next == unread_.end()) {
         announce_pending_ = false;
+        play_requested_ = false;
         esp_timer_stop(announce_timer_);
         return;
     }
@@ -264,6 +284,10 @@ void TelegramMessenger::Announce() {
     // Never talk over the user
     const bool pause = state == kDeviceStateListening && !app.GetAudioService().IsVoiceDetected();
     quiet_seconds_ = idle || pause ? quiet_seconds_ + 1 : 0;
+    if (pause && play_requested_) {
+        app.ToggleChatState();  // Ends the conversation: the speaker is needed for the message
+        return;
+    }
     if (!notified_ && (idle || quiet_seconds_ >= kQuietSeconds)) {
         notified_ = true;
         quiet_seconds_ = 0;
@@ -274,23 +298,69 @@ void TelegramMessenger::Announce() {
         app.PlaySound(Lang::Sounds::OGG_SUCCESS);
         return;
     }
-    if (idle && quiet_seconds_ >= kQuietSeconds) {
-        announce_pending_ = false;
-        esp_timer_stop(announce_timer_);
+    if (!idle || quiet_seconds_ < kQuietSeconds) {
+        return;
+    }
+    quiet_seconds_ = 0;
+    if (next->voice.empty()) {
+        reading_requested_ = true;
         app.WakeWordInvoke(kReadPhrase);
+        return;
+    }
+    if (PlayVoice(next->voice)) {
+        play_requested_ = false;
+        play_attempts_ = 0;
+        last_voice_ = next->voice;
+        unread_.erase(next);
+        UpdateNotice();
+    } else if (++play_attempts_ >= kPlayAttempts) {
+        // Let the assistant tell the user instead of losing it silently
+        play_requested_ = false;
+        play_attempts_ = 0;
+        last_voice_ = next->voice;
+        *next = {"(mandó un mensaje de voz que no se pudo descargar)", ""};
+        reading_requested_ = false;
+        UpdateNotice();
     }
 }
 
-std::string TelegramMessenger::TakeUnread() {
+// Telegram voice messages are mono Ogg Opus, which the firmware can stream directly. The download
+// link contains the token and expires, so it is requested every time and never stored.
+bool TelegramMessenger::PlayVoice(const std::string& file_id) {
+    const std::string token = Settings("telegram").GetString("token");
+    std::string path;
+    RunInWorkerTask("telegram", [&]() {
+        cJSON* parameters = cJSON_CreateObject();
+        cJSON_AddStringToObject(parameters, "file_id", file_id.c_str());
+        const auto answer = Call(token, "getFile", parameters);
+        if (answer) {
+            const cJSON* file_path =
+                cJSON_GetObjectItem(cJSON_GetObjectItem(answer->get(), "result"), "file_path");
+            if (cJSON_IsString(file_path)) {
+                path = file_path->valuestring;
+            }
+        }
+    });
+    return !path.empty() && Application::GetInstance().PlayAudioUrl(
+                                "https://api.telegram.org/file/bot" + token + "/" + path);
+}
+
+size_t TelegramMessenger::CountVoices() const {
+    return std::count_if(unread_.begin(), unread_.end(),
+                         [](const Message& message) { return !message.voice.empty(); });
+}
+
+std::string TelegramMessenger::TakeUnreadTexts() {
     std::string text;
     for (const auto& message : unread_) {
-        if (!text.empty()) {
-            text += "\n";
+        if (message.voice.empty()) {
+            text += (text.empty() ? "- " : "\n- ") + message.text;
         }
-        text += "- " + message;
     }
-    unread_.clear();
-    last_read_ = text;
+    std::erase_if(unread_, [](const Message& message) { return message.voice.empty(); });
+    if (!text.empty()) {
+        last_read_ = text;
+    }
     UpdateNotice();
     return text;
 }
@@ -299,8 +369,10 @@ void TelegramMessenger::UpdateNotice() {
     if (!setup_address_.empty()) {
         display_->SetClockNotice("Telegram en:", setup_address_);
     } else if (!unread_.empty()) {
-        display_->SetClockNotice(unread_.size() == 1 ? "Mensaje de" : "Mensajes de",
-                                 Settings("telegram").GetString("name"));
+        const char* title = unread_.size() > 1              ? "Mensajes de"
+                            : unread_.front().voice.empty() ? "Mensaje de"
+                                                            : "Audio de";
+        display_->SetClockNotice(title, Settings("telegram").GetString("name"));
     } else {
         display_->SetClockNotice("", "");
     }
@@ -566,14 +638,46 @@ void TelegramMessenger::RegisterTools() {
                     std::string("Telegram todavía no está configurado. Decile al usuario que diga "
                                 "'configurar Telegram'."));
             }
-            if (!unread_.empty()) {
-                return ReturnValue("Mensajes nuevos de " + name + ":\n" + TakeUnread());
+            const std::string texts = TakeUnreadTexts();
+            const size_t voices = CountVoices();
+            std::string answer;
+            if (!texts.empty()) {
+                answer = "Mensajes nuevos de " + name + ":\n" + texts;
+            }
+            if (voices > 0) {
+                answer += (answer.empty() ? "" : "\n") + std::string("Hay ") +
+                          std::to_string(voices) + " mensaje(s) de voz de " + name +
+                          " sin escuchar. Ofrecé reproducirlo con `self.telegram.play_voice`.";
+            }
+            if (!answer.empty()) {
+                return ReturnValue(answer);
             }
             if (!last_read_.empty()) {
                 return ReturnValue("No hay mensajes nuevos. Lo último de " + name + " fue:\n" +
                                    last_read_);
             }
             return ReturnValue(std::string("No hay mensajes nuevos."));
+        });
+
+    server.AddTool(
+        "self.telegram.play_voice",
+        "Reproduce por el parlante el mensaje de voz que llegó por Telegram, con la voz de quien "
+        "lo mandó. Usala cuando el usuario pida escuchar o repetir un audio o mensaje de voz.\n"
+        "El audio empieza recién cuando termina esta conversación, que se cierra sola: contestá "
+        "solo 'Ahí va' y no hagas preguntas.",
+        PropertyList(), [this](const PropertyList&) -> ToolResult {
+            if (CountVoices() == 0) {
+                if (last_voice_.empty()) {
+                    return std::unexpected(std::string("No llegó ningún mensaje de voz."));
+                }
+                unread_.push_front({"", last_voice_});
+                UpdateNotice();
+            }
+            play_requested_ = true;
+            notified_ = true;  // The user already knows
+            play_attempts_ = 0;
+            StartAnnouncing();
+            return ReturnValue(std::string("El audio va a sonar al cerrar la conversación."));
         });
 
     server.AddTool(

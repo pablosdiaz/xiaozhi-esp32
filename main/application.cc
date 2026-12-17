@@ -1262,6 +1262,14 @@ void Application::StartNotification(std::string audio_url, std::vector<NotifySub
     }
 }
 
+bool Application::PlayAudioUrl(std::string audio_url) {
+    if (GetDeviceState() != kDeviceStateIdle || notify_player_.IsBusy()) {
+        return false;
+    }
+    StartNotification(std::move(audio_url), {});
+    return GetDeviceState() == kDeviceStateNotifying;
+}
+
 void Application::StopNotification() {
     notify_player_.Stop();
     audio_service_.ResetDecoder();

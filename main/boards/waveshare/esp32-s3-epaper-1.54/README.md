@@ -86,6 +86,7 @@ Lo que ese contacto le escribe al bot se lee en voz alta: al llegar un mensaje s
 conversación y el asistente usa `self.telegram.read`. Durante una
 conversación avisa con un sonido y "Hay mensaje" en la primera pausa, y si no se leyó lo lee al
 volver al reposo. Si suena la alarma, espera.
+Los mensajes de voz se reproducen directamente, y `self.telegram.play_voice` los repite.
 Los mensajes de otras personas se ignoran. Los no leídos se pierden si se apaga el aparato.
 
 La clave del bot es secreta: se guarda solo en la memoria de la placa. **No la pongas en este

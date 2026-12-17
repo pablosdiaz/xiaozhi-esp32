@@ -39,10 +39,19 @@ private:
     std::atomic<bool> setup_open_ = false;
     std::string setup_address_;
 
+    struct Message {
+        std::string text;
+        std::string voice;  // Telegram file id of a voice message; `text` is empty then
+    };
+
     // Main task only.
-    std::deque<std::string> unread_;
+    std::deque<Message> unread_;
     std::string last_read_;
+    std::string last_voice_;
     bool announce_pending_ = false;
+    bool reading_requested_ = false;  // The assistant was already asked to read the unread texts
+    bool play_requested_ = false;     // The user asked for a voice message in a conversation
+    int play_attempts_ = 0;
     bool notified_ = false;
     int quiet_seconds_ = 0;
 
@@ -60,9 +69,12 @@ private:
                               const std::string& text);
 
     void ReceiveLoop();
-    void OnMessage(std::string text);
+    void OnMessage(Message message);
+    void StartAnnouncing();
     void Announce();
-    std::string TakeUnread();
+    bool PlayVoice(const std::string& file_id);
+    size_t CountVoices() const;
+    std::string TakeUnreadTexts();
     void UpdateNotice();
 
     bool OpenSetup(std::string& address);
