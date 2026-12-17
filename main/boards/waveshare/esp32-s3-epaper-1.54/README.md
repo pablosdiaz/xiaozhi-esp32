@@ -75,3 +75,12 @@ temperatura de otro termómetro y la guarda en la memoria.
 
 La conversación no se transcribe, para que el texto no tape la cara. Solo se muestran los avisos del
 sistema, como el código de activación o los errores de red.
+
+## Mensajes a Telegram
+
+`self.telegram.send` envía un mensaje dictado a un contacto mediante un bot propio de Telegram.
+`self.telegram.setup` ("configurar Telegram") abre durante 10 minutos una página en la red local
+para cargar la clave del bot y vincular el contacto, que tiene que abrir el bot una vez.
+
+La clave del bot es secreta: se guarda solo en la memoria de la placa. **No la pongas en este
+repositorio**, que es público, ni en la configuración de compilación.

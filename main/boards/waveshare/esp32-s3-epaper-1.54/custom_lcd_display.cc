@@ -186,6 +186,13 @@ void CustomLcdDisplay::SetClockClimate(const std::string& climate) {
     UpdateClockView();
 }
 
+void CustomLcdDisplay::SetClockNotice(const std::string& title, const std::string& text) {
+    DisplayLockGuard lock(this);
+    notice_title_ = title;
+    notice_text_ = text;
+    UpdateClockView();
+}
+
 // The clock replaces the face while idle; the face returns for conversations and messages.
 void CustomLcdDisplay::UpdateClockView() {
     constexpr int64_t kMessageDurationUs = 30LL * 1000 * 1000;
@@ -206,10 +213,12 @@ void CustomLcdDisplay::UpdateClockView() {
                                              "jul", "ago", "sep", "oct", "nov", "dic"};
         struct tm local;
         localtime_r(&now, &local);
+        const bool notice = !notice_text_.empty() && !alarm_ringing_;
         clock_view_.Update(alarm_schedule::TimeText(now),
                            std::string(alarm_schedule::WeekdayName(local.tm_wday)) + " " +
                                std::to_string(local.tm_mday) + " " + months[local.tm_mon],
-                           clock_climate_, clock_footer_, alarm_ringing_);
+                           notice ? notice_title_ : clock_climate_,
+                           notice ? notice_text_ : clock_footer_, alarm_ringing_ || notice);
         if (local.tm_hour != last_clock_hour_ && !alarm_ringing_) {
             full_refresh_due_ = last_clock_hour_ >= 0;
             last_clock_hour_ = local.tm_hour;

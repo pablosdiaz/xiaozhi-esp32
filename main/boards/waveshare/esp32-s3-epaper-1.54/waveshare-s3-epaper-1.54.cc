@@ -14,6 +14,7 @@
 #include "custom_lcd_display.h"
 #include "lvgl.h"
 #include "mcp_server.h"
+#include "telegram_messenger.h"
 
 #define TAG "waveshare_epaper_1_54"
 
@@ -26,6 +27,7 @@ class CustomBoard : public WifiBoard {
     BoardPowerBsp            *power_;
     AlarmClock                alarm_clock_;
     ClimateSensor             climate_sensor_;
+    TelegramMessenger         telegram_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -160,6 +162,7 @@ class CustomBoard : public WifiBoard {
         InitializeLcdDisplay();
         alarm_clock_.Initialize(display_);
         climate_sensor_.Initialize(i2c_bus_, display_);
+        telegram_.Initialize(display_);
     }
 
     virtual AudioCodec *GetAudioCodec() override {

@@ -51,6 +51,8 @@ public:
     void SetClockFooter(const std::string& footer, bool ringing);
     // Room temperature and humidity under the date. Empty hides it.
     void SetClockClimate(const std::string& climate);
+    // Temporarily replaces the climate and footer lines, except while the alarm rings.
+    void SetClockNotice(const std::string& title, const std::string& text);
     
 private:
     const custom_lcd_spi_t lcd_spi_data;
@@ -62,6 +64,8 @@ private:
     ClockView clock_view_;
     std::string clock_footer_;
     std::string clock_climate_;
+    std::string notice_title_;
+    std::string notice_text_;
     bool alarm_ringing_ = false;
     bool full_refresh_due_ = false;
     int last_clock_hour_ = -1;
