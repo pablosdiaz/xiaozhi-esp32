@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - asistente-pablo
+      - asistente-celular
   workflow_dispatch:
 
 permissions:
@@ -50,4 +51,25 @@ jobs:
         with:
           name: asistente-${{ github.run_number }}
           path: salida/
+          if-no-files-found: error
+
+  celular:
+    name: Compilar aplicación para Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Probar
+        run: python3 -m unittest discover -s scripts/tests -p 'test_phone*.py' -v
+
+      - name: Compilar
+        run: ./android/compilar.sh salida
+
+      - name: Subir aplicación
+        uses: actions/upload-artifact@v7
+        with:
+          name: asistente-celular-apk-${{ github.run_number }}
+          path: salida/asistente-celular.apk
           if-no-files-found: error

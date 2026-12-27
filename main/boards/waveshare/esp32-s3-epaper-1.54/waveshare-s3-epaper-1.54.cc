@@ -16,6 +16,7 @@
 #include "mcp_server.h"
 #include "ir_remote.h"
 #include "news_reader.h"
+#include "phone_link.h"
 #include "telegram_messenger.h"
 
 #define TAG "waveshare_epaper_1_54"
@@ -32,6 +33,7 @@ class CustomBoard : public WifiBoard {
     TelegramMessenger         telegram_;
     NewsReader                news_;
     IrRemote                  ir_remote_;
+    PhoneLink                 phone_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -173,6 +175,7 @@ class CustomBoard : public WifiBoard {
         telegram_.Initialize(display_, [this]() { return !alarm_clock_.IsRinging(); });
         news_.Initialize();
         ir_remote_.Initialize({IR_EMITTER_GPIO, IR_RECEIVER_GPIO}, display_, BoardPowerBsp::HoldLed);
+        phone_.Initialize(display_, [this]() { telegram_.RefreshNotice(); });
     }
 
     virtual AudioCodec *GetAudioCodec() override {

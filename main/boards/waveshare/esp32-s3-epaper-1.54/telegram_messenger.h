@@ -30,6 +30,8 @@ public:
     // Safe from any task. Sends or discards the voice message being recorded; false if none is.
     bool FinishRecording(bool send) { return recorder_.Finish(send); }
     bool IsRecording() const { return recorder_.IsRecording(); }
+    // Main task only. Shows this messenger's notice again after another feature used its place.
+    void RefreshNotice() { UpdateNotice(); }
 
 private:
     enum class ApiError { kNoNetwork, kUnconfirmed, kUnauthorized, kRejected };

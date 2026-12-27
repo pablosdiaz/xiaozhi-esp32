@@ -118,3 +118,13 @@ Conexión en el conector J1, numerado según el esquema de Waveshare:
 | Emisor KY-005 | - | GP3 (J1-5), el del LED verde, que hace de masa al enviar; también puede ir a GND |
 
 **El receptor no va a VSYS (J1-2):** puede tener 5 V y dañar la entrada GP2.
+
+## Celular Android
+
+`self.phone.open_app`, `self.phone.read_screen` y `self.phone.read_messages` abren aplicaciones, leen
+la pantalla y leen los mensajes sin leer de un celular con la aplicación de la carpeta `android/`.
+Todavía no toca, no escribe y no envía nada. `self.phone.setup` ("vincular celular") abre durante 10
+minutos una página para vincularlo; ver `android/README.md`.
+
+El celular tiene que estar en el mismo wifi o compartir su conexión con la placa. Lo que se lee pasa
+por el servicio de inteligencia artificial del asistente.
