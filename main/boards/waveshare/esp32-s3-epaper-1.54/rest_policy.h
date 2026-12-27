@@ -10,7 +10,7 @@ public:
     static constexpr int64_t kDrainMs = 45 * 1000;    // A Telegram request lasts up to 33 s
     static constexpr int64_t kConnectMs = 20 * 1000;  // Then give up until the next try
     static constexpr int64_t kCheckMs = 40 * 1000;
-    static constexpr int64_t kCheckEveryMs = 15 * 60 * 1000;
+    static constexpr int64_t kCheckEveryMs = 5 * 60 * 1000;
 
     struct Input {
         bool enabled = true;

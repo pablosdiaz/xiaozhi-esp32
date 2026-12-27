@@ -41,7 +41,7 @@ void RestMode::Initialize(CustomLcdDisplay* display, TelegramMessenger* telegram
     McpServer::GetInstance().AddTool(
         "self.power.set_saving",
         "Activa o desactiva el ahorro de batería. Con el ahorro, el asistente apaga el wifi al "
-        "terminar de hablar, se despierta con el botón y revisa los mensajes de Telegram cada 15 "
+        "terminar de hablar, se despierta con el botón y revisa los mensajes de Telegram cada 5 "
         "minutos. Sin el ahorro, escucha siempre y los mensajes llegan en el momento, pero la "
         "batería dura menos. Usala solo si el usuario lo pide.",
         PropertyList({Property("enabled", kPropertyTypeBoolean)}),

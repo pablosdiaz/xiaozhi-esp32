@@ -136,6 +136,6 @@ palabra de activación. **BOOT** la despierta: suena un tono al apretarlo y otro
 hablar, después de conectarse. Si no encuentra el wifi en 20 segundos, suena un error y vuelve a
 descansar. El reloj y la alarma siguen funcionando.
 
-Descansando se conecta cada 15 minutos para ver si llegaron mensajes de Telegram. Con
+Descansando se conecta cada 5 minutos para ver si llegaron mensajes de Telegram. Con
 `self.power.set_saving` ("desactivá el ahorro de batería") vuelve a escuchar siempre. Los tiempos
 están en `rest_policy.h`. El procesador no entra en suspensión y no se usa Bluetooth.
