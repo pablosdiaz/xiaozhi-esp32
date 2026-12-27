@@ -128,3 +128,14 @@ minutos una página para vincularlo; ver `android/README.md`.
 
 El celular tiene que estar en el mismo wifi o compartir su conexión con la placa. Lo que se lee pasa
 por el servicio de inteligencia artificial del asistente.
+
+## Ahorro de batería
+
+Quince segundos después de terminar una conversación la placa apaga el wifi y deja de escuchar la
+palabra de activación. **BOOT** la despierta: suena un tono al apretarlo y otro cuando ya se puede
+hablar, después de conectarse. Si no encuentra el wifi en 20 segundos, suena un error y vuelve a
+descansar. El reloj y la alarma siguen funcionando.
+
+Descansando se conecta cada 15 minutos para ver si llegaron mensajes de Telegram. Con
+`self.power.set_saving` ("desactivá el ahorro de batería") vuelve a escuchar siempre. Los tiempos
+están en `rest_policy.h`. El procesador no entra en suspensión y no se usa Bluetooth.

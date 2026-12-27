@@ -226,6 +226,7 @@ void TelegramMessenger::OnRecorded(VoiceRecorder::Result result, std::string ogg
         return;
     }
     voice_status_ = "Enviando audio";
+    sending_voice_ = true;
     esp_timer_stop(result_timer_);
     UpdateNotice();
 
@@ -264,6 +265,7 @@ void TelegramMessenger::OnRecorded(VoiceRecorder::Result result, std::string ogg
 
 void TelegramMessenger::ShowVoiceResult(const char* status, bool success) {
     auto& app = Application::GetInstance();
+    sending_voice_ = false;
     voice_status_ = status;
     UpdateNotice();
     if (app.GetDeviceState() == kDeviceStateIdle && may_speak_() && !recorder_.IsRecording()) {
@@ -286,6 +288,8 @@ void TelegramMessenger::ReceiveLoop() {
             current = settings.GetString("token");
             chat = settings.GetString("chat");
         }
+        polling_ = false;
+        configured_ = !current.empty() && !chat.empty();
         const auto state = Application::GetInstance().GetDeviceState();
         const bool running = state == kDeviceStateIdle || state == kDeviceStateListening ||
                              state == kDeviceStateSpeaking || state == kDeviceStateNotifying;
@@ -293,6 +297,14 @@ void TelegramMessenger::ReceiveLoop() {
         if (!running || setup_open_ || current.empty() || chat.empty() ||
             !WifiManager::GetInstance().IsConnected()) {
             vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
+        }
+        polling_ = true;  // Before reading the mode, so that a pause never misses a request
+        const auto mode = polling_mode_.load();
+        if (mode == Polling::kPaused) {
+            http.reset();
+            polling_ = false;
+            vTaskDelay(pdMS_TO_TICKS(500));
             continue;
         }
         if (current != token) {
@@ -308,7 +320,7 @@ void TelegramMessenger::ReceiveLoop() {
         if (offset != 0) {
             cJSON_AddNumberToObject(parameters, "offset", static_cast<double>(offset));
         }
-        cJSON_AddNumberToObject(parameters, "timeout", kPollSeconds);
+        cJSON_AddNumberToObject(parameters, "timeout", mode == Polling::kQuick ? 0 : kPollSeconds);
         cJSON_AddNumberToObject(parameters, "limit", kMaxUnread);
         cJSON_AddItemToArray(cJSON_AddArrayToObject(parameters, "allowed_updates"),
                              cJSON_CreateString("message"));
@@ -316,7 +328,11 @@ void TelegramMessenger::ReceiveLoop() {
             Call(*http, kPollSeconds * 1000 + kTimeoutMs, token, "getUpdates", parameters);
         if (!answer || !*answer) {
             http.reset();
-            vTaskDelay(pdMS_TO_TICKS(kRetryMs));
+            polling_ = false;
+            // The Wi-Fi may have been off: try again soon when the mode changes
+            for (int waited = 0; waited < kRetryMs && polling_mode_ == mode; waited += 500) {
+                vTaskDelay(pdMS_TO_TICKS(500));
+            }
             continue;
         }
         const cJSON* update = nullptr;
@@ -350,6 +366,11 @@ void TelegramMessenger::ReceiveLoop() {
             }
             Application::GetInstance().Schedule(
                 [this, content = std::move(content)]() { OnMessage(content); });
+        }
+        ++poll_count_;
+        if (mode == Polling::kQuick) {
+            polling_ = false;
+            vTaskDelay(pdMS_TO_TICKS(1000));
         }
     }
 }

@@ -18,6 +18,7 @@ class PhoneLink {
 public:
     // `on_setup_closed` restores whatever the setup address replaced on the screen.
     void Initialize(CustomLcdDisplay* display, std::function<void()> on_setup_closed);
+    bool IsSetupOpen() const { return server_ != nullptr; }
 
 private:
     using Answer = std::expected<std::string, std::string>;

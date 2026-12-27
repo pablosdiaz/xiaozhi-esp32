@@ -17,6 +17,7 @@
 #include "ir_remote.h"
 #include "news_reader.h"
 #include "phone_link.h"
+#include "rest_mode.h"
 #include "telegram_messenger.h"
 
 #define TAG "waveshare_epaper_1_54"
@@ -34,6 +35,7 @@ class CustomBoard : public WifiBoard {
     NewsReader                news_;
     IrRemote                  ir_remote_;
     PhoneLink                 phone_;
+    RestMode                  rest_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -61,7 +63,11 @@ class CustomBoard : public WifiBoard {
                 EnterWifiConfigMode();
                 return;
             }
-            app.ToggleChatState();
+            app.Schedule([this]() {
+                if (!rest_.Press()) {
+                    Application::GetInstance().ToggleChatState();
+                }
+            });
         });
 
         pwr_button_.OnClick([this]() {
@@ -176,6 +182,7 @@ class CustomBoard : public WifiBoard {
         news_.Initialize();
         ir_remote_.Initialize({IR_EMITTER_GPIO, IR_RECEIVER_GPIO}, display_, BoardPowerBsp::HoldLed);
         phone_.Initialize(display_, [this]() { telegram_.RefreshNotice(); });
+        rest_.Initialize(display_, &telegram_, [this]() { return alarm_clock_.IsRinging() || phone_.IsSetupOpen(); });
     }
 
     virtual AudioCodec *GetAudioCodec() override {

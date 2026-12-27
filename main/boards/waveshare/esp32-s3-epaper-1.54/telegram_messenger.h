@@ -4,6 +4,7 @@
 #include <esp_timer.h>
 
 #include <atomic>
+#include <cstdint>
 #include <deque>
 #include <expected>
 #include <functional>
@@ -33,6 +34,17 @@ public:
     // Main task only. Shows this messenger's notice again after another feature used its place.
     void RefreshNotice() { UpdateNotice(); }
 
+    // For the battery saving mode, which turns off the Wi-Fi between checks.
+    enum class Polling { kContinuous, kQuick, kPaused };  // kQuick does not wait for messages
+    void SetPolling(Polling mode) { polling_mode_ = mode; }
+    bool IsPolling() const { return polling_; }
+    uint32_t poll_count() const { return poll_count_; }  // Successful requests so far
+    // Main task only. Something is being announced, recorded, sent or configured.
+    bool IsBusy() const {
+        return announce_pending_ || recorder_.IsBusy() || sending_voice_ || setup_open_;
+    }
+    bool IsConfigured() const { return configured_; }
+
 private:
     enum class ApiError { kNoNetwork, kUnconfirmed, kUnauthorized, kRejected };
     using ApiResult = std::expected<CJsonUniquePtr, ApiError>;
@@ -46,6 +58,11 @@ private:
     VoiceRecorder recorder_;
     std::string voice_status_;  // Progress of an outgoing voice message, for the screen
     std::atomic<bool> setup_open_ = false;
+    bool sending_voice_ = false;
+    std::atomic<Polling> polling_mode_ = Polling::kContinuous;
+    std::atomic<bool> polling_ = false;
+    std::atomic<bool> configured_ = false;
+    std::atomic<uint32_t> poll_count_ = 0;
     std::string setup_address_;
 
     struct Message {
