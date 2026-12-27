@@ -32,6 +32,8 @@ constexpr size_t kMaxFormBytes = 1024;
 constexpr int kUploadTimeoutMs = 20000;
 constexpr uint64_t kResultUs = 15ULL * 1000 * 1000;
 constexpr int kPollSeconds = 25;
+// Well below the time servers usually keep an unused connection open
+constexpr int64_t kReuseUs = 45LL * 1000 * 1000;
 constexpr int kRetryMs = 15000;
 constexpr size_t kMaxUnread = 10;
 // Sent in place of a wake word. The server only accepts short phrases there ("Detect is only for
@@ -183,6 +185,41 @@ TelegramMessenger::ApiResult TelegramMessenger::SendText(const std::string& toke
     cJSON_AddStringToObject(parameters, "chat_id", chat.c_str());
     cJSON_AddStringToObject(parameters, "text", text.c_str());
     return Call(token, "sendMessage", parameters);
+}
+
+// Opening a secure connection takes longer than sending the message, so it stays open for the next
+// messages of the same conversation.
+TelegramMessenger::ApiResult TelegramMessenger::SendDictated(const std::string& token,
+                                                             const std::string& chat,
+                                                             const std::string& text) {
+    auto network = Board::GetInstance().GetNetwork();
+    if (network == nullptr) {
+        return std::unexpected(ApiError::kNoNetwork);
+    }
+    if (send_http_ && esp_timer_get_time() - send_http_used_us_ > kReuseUs) {
+        send_http_.reset();
+    }
+    while (true) {
+        const bool reused = send_http_ != nullptr;
+        if (!reused) {
+            send_http_ = network->CreateHttp(6);
+            send_http_->SetKeepAlive(true);
+        }
+        cJSON* parameters = cJSON_CreateObject();
+        cJSON_AddStringToObject(parameters, "chat_id", chat.c_str());
+        cJSON_AddStringToObject(parameters, "text", text.c_str());
+        auto result = Call(*send_http_, kTimeoutMs, token, "sendMessage", parameters);
+        send_http_used_us_ = esp_timer_get_time();
+        if (result) {
+            return result;
+        }
+        send_http_.reset();
+        // kNoNetwork means that the message did not go out, so repeating it cannot duplicate it.
+        // Any other error is final.
+        if (!reused || result.error() != ApiError::kNoNetwork) {
+            return result;
+        }
+    }
 }
 
 TelegramMessenger::ApiResult TelegramMessenger::SendVoice(const std::string& ogg, int seconds) {
@@ -719,7 +756,7 @@ void TelegramMessenger::RegisterTools() {
         "Decí que se envió únicamente si esta herramienta responde que se envió.",
         PropertyList(
             {Property("recipient", kPropertyTypeString), Property("message", kPropertyTypeString)}),
-        [](const PropertyList& properties) -> ToolResult {
+        [this](const PropertyList& properties) -> ToolResult {
             std::string token, chat, name;
             {
                 Settings settings("telegram");
@@ -744,7 +781,7 @@ void TelegramMessenger::RegisterTools() {
                 return std::unexpected(std::string("No se envió: el mensaje es demasiado largo."));
             }
             ApiResult result = std::unexpected(ApiError::kNoNetwork);
-            RunInWorkerTask("telegram", [&]() { result = SendText(token, chat, message); });
+            RunInWorkerTask("telegram", [&]() { result = SendDictated(token, chat, message); });
             if (result) {
                 return ReturnValue("Mensaje enviado a " + name + ".");
             }

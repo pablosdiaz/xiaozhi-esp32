@@ -12,10 +12,10 @@
 #include <string>
 
 #include "cjson_utils.h"
+#include "http.h"
 #include "voice_recorder.h"
 
 class CustomLcdDisplay;
-class Http;
 
 // Exchanges messages with one Telegram contact through the user's own bot: sends what the user
 // dictates and has the assistant read aloud what the contact writes.
@@ -44,6 +44,8 @@ public:
         return announce_pending_ || recorder_.IsBusy() || sending_voice_ || setup_open_;
     }
     bool IsConfigured() const { return configured_; }
+    // Main task only. Frees the connection kept for the messages of one conversation.
+    void CloseSendConnection() { send_http_.reset(); }
 
 private:
     enum class ApiError { kNoNetwork, kUnconfirmed, kUnauthorized, kRejected };
@@ -64,6 +66,10 @@ private:
     std::atomic<bool> configured_ = false;
     std::atomic<uint32_t> poll_count_ = 0;
     std::string setup_address_;
+
+    // Used by one worker task at a time while the main task waits for it.
+    std::unique_ptr<Http> send_http_;
+    int64_t send_http_used_us_ = 0;
 
     struct Message {
         std::string text;
@@ -98,6 +104,8 @@ private:
     static ApiResult SendText(const std::string& token, const std::string& chat,
                               const std::string& text);
 
+    ApiResult SendDictated(const std::string& token, const std::string& chat,
+                           const std::string& text);
     static ApiResult SendVoice(const std::string& ogg, int seconds);
     void OnRecorded(VoiceRecorder::Result result, std::string ogg, int seconds);
     void ShowVoiceResult(const char* status, bool success);

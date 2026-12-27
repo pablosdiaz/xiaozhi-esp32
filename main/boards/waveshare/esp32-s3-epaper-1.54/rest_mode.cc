@@ -81,6 +81,10 @@ void RestMode::Tick() {
         }
     }
 
+    if (app.GetDeviceState() == kDeviceStateIdle) {
+        telegram_->CloseSendConnection();
+    }
+
     auto& wifi = WifiManager::GetInstance();
     const RestPolicy::Input input = {
         .enabled = enabled_,
