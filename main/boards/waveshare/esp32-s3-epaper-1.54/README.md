@@ -139,3 +139,17 @@ descansar. El reloj y la alarma siguen funcionando.
 Descansando se conecta cada 5 minutos para ver si llegaron mensajes de Telegram. Con
 `self.power.set_saving` ("desactivá el ahorro de batería") vuelve a escuchar siempre. Los tiempos
 están en `rest_policy.h`. El procesador no entra en suspensión y no se usa Bluetooth.
+
+## Actualizar por wifi
+
+Diciendo "actualizate" (`self.firmware.update`), la placa busca la última versión publicada en las
+versiones (Releases) de este repositorio y, si es más nueva que la suya, la baja por wifi, la
+instala y se reinicia. La configuración se conserva. "¿Qué versión tenés?" solo informa.
+
+Cada compilación de la rama `asistente-celular` en GitHub Actions publica `xiaozhi.bin` y
+`version.txt` con su número, y se guardan las últimas 5. La placa conoce su número porque el mismo
+trabajo lo define al compilar (`ASISTENTE_VERSION` y `ASISTENTE_REPO`); una versión compilada a mano
+no se actualiza sola. Si la versión nueva no llega a conectarse con el servidor del asistente, al
+reiniciar vuelve la anterior.
+
+No se usa la actualización automática del servidor de XiaoZhi, que instalaría la versión oficial.

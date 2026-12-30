@@ -1246,6 +1246,13 @@ idf_component_register(SRCS ${SOURCES}
                         ${MAIN_PRIV_REQUIRES_EXTRA}
                     )
 
+# Build number and repository of the GitHub Actions build, for the Wi-Fi update of the board
+if(DEFINED ENV{ASISTENTE_VERSION} AND DEFINED ENV{ASISTENTE_REPO})
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE
+        "ASISTENTE_VERSION=$ENV{ASISTENTE_VERSION}"
+        "ASISTENTE_REPO=\"$ENV{ASISTENTE_REPO}\"")
+endif()
+
 # Keep project-owned C++ on GNU C++23. ESP-IDF 6 may default to a newer
 # dialect; pin the baseline so main/ does not depend on it.
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)

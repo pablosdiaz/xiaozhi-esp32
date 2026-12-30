@@ -28,6 +28,10 @@ jobs:
 
       - name: Compilar
         shell: bash
+        env:
+          # La placa los usa para saber qué versión tiene y dónde buscar la próxima
+          ASISTENTE_VERSION: ${{ github.run_number }}
+          ASISTENTE_REPO: ${{ github.repository }}
         run: |
           source "$IDF_PATH/export.sh"
           python compilar.py
@@ -52,6 +56,41 @@ jobs:
           name: asistente-${{ github.run_number }}
           path: salida/
           if-no-files-found: error
+
+  publicar:
+    # La placa se actualiza por wifi desde la última versión publicada ("actualizate").
+    # Solo se publica la rama que está instalada en la placa.
+    name: Publicar para actualizar por wifi
+    if: github.ref == 'refs/heads/asistente-celular'
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ETIQUETA: asistente-${{ github.run_number }}
+    steps:
+      - name: Bajar firmware
+        uses: actions/download-artifact@v7
+        with:
+          name: asistente-${{ github.run_number }}
+          path: firmware
+
+      - name: Publicar
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir publicar
+          cp firmware/por-partes/0x20000_xiaozhi.bin publicar/xiaozhi.bin
+          echo "${{ github.run_number }}" > publicar/version.txt
+          gh release create "$ETIQUETA" publicar/xiaozhi.bin publicar/version.txt \
+            --target "$GITHUB_SHA" --title "$ETIQUETA" --latest \
+            --notes "Versión ${{ github.run_number }}, compilada desde $GITHUB_SHA."
+          # Se guardan las últimas 5
+          gh release list --limit 100 --json tagName --jq '.[5:][].tagName' |
+            xargs -r -n1 gh release delete --cleanup-tag --yes
 
   celular:
     name: Compilar aplicación para Android

@@ -12,6 +12,7 @@
 #include "wifi_board.h"
 #include "board_power_bsp.h"
 #include "custom_lcd_display.h"
+#include "firmware_updater.h"
 #include "lvgl.h"
 #include "mcp_server.h"
 #include "ir_remote.h"
@@ -36,6 +37,7 @@ class CustomBoard : public WifiBoard {
     IrRemote                  ir_remote_;
     PhoneLink                 phone_;
     RestMode                  rest_;
+    FirmwareUpdater           updater_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -182,7 +184,8 @@ class CustomBoard : public WifiBoard {
         news_.Initialize();
         ir_remote_.Initialize({IR_EMITTER_GPIO, IR_RECEIVER_GPIO}, display_, BoardPowerBsp::HoldLed);
         phone_.Initialize(display_, [this]() { telegram_.RefreshNotice(); });
-        rest_.Initialize(display_, &telegram_, [this]() { return alarm_clock_.IsRinging() || phone_.IsSetupOpen(); });
+        updater_.Initialize();
+        rest_.Initialize(display_, &telegram_, [this]() { return alarm_clock_.IsRinging() || phone_.IsSetupOpen() || updater_.IsBusy(); });
     }
 
     virtual AudioCodec *GetAudioCodec() override {
