@@ -157,3 +157,17 @@ no se actualiza sola. Si la versión nueva no llega a conectarse con el servidor
 reiniciar vuelve la anterior.
 
 No se usa la actualización automática del servidor de XiaoZhi, que instalaría la versión oficial.
+
+## Música de la micro SD
+
+Con canciones MP3 en la tarjeta (formateada en FAT32, en carpetas de hasta 4 niveles), "poné música",
+"poné Soda Stereo" o "poné folklore" (`self.music.play`) las busca por carpeta y nombre de archivo y
+las pasa una tras otra cuando termina la conversación. "¿Qué música hay?" (`self.music.list`) dice
+las carpetas y algunos temas.
+
+La música se corta al apretar un botón, al hablarle al asistente, al sonar la alarma o al llegar un
+audio de Telegram. "Seguí con la música" o "pasá a la siguiente" (`self.music.resume`) la retoman.
+Se mezclan en aleatorio si se pide cualquier música. Usa el mismo volumen que la voz.
+
+La tarjeta nunca se formatea: si no se puede leer, el asistente lo dice. Se puede poner o cambiar
+con la placa prendida; se vuelve a leer al pedir música.

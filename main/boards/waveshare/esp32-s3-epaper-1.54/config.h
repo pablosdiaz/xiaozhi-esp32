@@ -42,6 +42,11 @@
 #define IR_EMITTER_GPIO  GPIO_NUM_1
 #define IR_RECEIVER_GPIO GPIO_NUM_2
 
+// micro SD slot, 1-bit SDMMC (from the Waveshare examples)
+#define SD_CLK_GPIO GPIO_NUM_39
+#define SD_CMD_GPIO GPIO_NUM_41
+#define SD_D0_GPIO  GPIO_NUM_40
+
 #define DISPLAY_MIRROR_X false
 #define DISPLAY_MIRROR_Y false
 #define DISPLAY_SWAP_XY  false

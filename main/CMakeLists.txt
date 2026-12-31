@@ -1200,6 +1200,13 @@ if(CONFIG_BOARD_TYPE_ESP32_P4_FUNCTION_EV_BOARD)
         sdmmc
     )
 endif()
+# Waveshare ePaper 1.54: the board plays music from its micro SD slot (SDMMC 1-bit)
+if(CONFIG_BOARD_TYPE_WAVESHARE_ESP32_S3_ePaper_1_54_v2 OR CONFIG_BOARD_TYPE_WAVESHARE_ESP32_S3_ePaper_1_54_v1)
+    list(APPEND MAIN_PRIV_REQUIRES_EXTRA
+        esp_driver_sdmmc
+        sdmmc
+    )
+endif()
 # 九川 ESP32-S3 板载 TF 卡走 SDMMC 1-bit 模式
 if(CONFIG_BOARD_TYPE_JIUCHUAN)
     list(APPEND MAIN_PRIV_REQUIRES_EXTRA

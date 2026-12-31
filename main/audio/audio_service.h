@@ -144,6 +144,11 @@ public:
     void SetCallbacks(AudioServiceCallbacks& callbacks);
 
     bool PushPacketToDecodeQueue(std::unique_ptr<AudioStreamPacket> packet, bool wait = false);
+    // Plays PCM that is already at the codec's output rate and channels, waiting for room in the
+    // queue. Returns false once the playback was reset (another sound or a conversation started)
+    // after `generation` was read from PlaybackGeneration().
+    bool PushPcmToPlaybackQueue(std::vector<int16_t>&& pcm, uint32_t generation);
+    uint32_t PlaybackGeneration();
     std::unique_ptr<AudioStreamPacket> PopPacketFromSendQueue();
     void PlaySound(const std::string_view& sound);
     bool ReadAudioData(std::vector<int16_t>& data, int sample_rate, int samples);

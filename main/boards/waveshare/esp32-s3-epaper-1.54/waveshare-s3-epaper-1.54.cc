@@ -13,6 +13,7 @@
 #include "board_power_bsp.h"
 #include "custom_lcd_display.h"
 #include "firmware_updater.h"
+#include "music_player.h"
 #include "lvgl.h"
 #include "mcp_server.h"
 #include "ir_remote.h"
@@ -38,6 +39,7 @@ class CustomBoard : public WifiBoard {
     PhoneLink                 phone_;
     RestMode                  rest_;
     FirmwareUpdater           updater_;
+    MusicPlayer               music_;
     adc_oneshot_unit_handle_t adc1_handle;
     adc_cali_handle_t         cali_handle;
 
@@ -56,7 +58,7 @@ class CustomBoard : public WifiBoard {
 
     void InitializeButtons() {
         boot_button_.OnClick([this]() {
-            if (alarm_clock_.StopRinging() || telegram_.FinishRecording(true)) {
+            if (music_.Stop() || alarm_clock_.StopRinging() || telegram_.FinishRecording(true)) {
                 return;
             }
             auto &app = Application::GetInstance();
@@ -73,7 +75,7 @@ class CustomBoard : public WifiBoard {
         });
 
         pwr_button_.OnClick([this]() {
-            if (!alarm_clock_.StopRinging()) {
+            if (!music_.Stop() && !alarm_clock_.StopRinging()) {
                 telegram_.FinishRecording(false);
             }
         });
@@ -185,7 +187,10 @@ class CustomBoard : public WifiBoard {
         ir_remote_.Initialize({IR_EMITTER_GPIO, IR_RECEIVER_GPIO}, display_, BoardPowerBsp::HoldLed);
         phone_.Initialize(display_, [this]() { telegram_.RefreshNotice(); });
         updater_.Initialize();
-        rest_.Initialize(display_, &telegram_, [this]() { return alarm_clock_.IsRinging() || phone_.IsSetupOpen() || updater_.IsBusy(); });
+        music_.Initialize({SD_CLK_GPIO, SD_CMD_GPIO, SD_D0_GPIO}, display_,
+                          [this]() { return alarm_clock_.IsRinging(); },
+                          [this]() { telegram_.RefreshNotice(); });
+        rest_.Initialize(display_, &telegram_, [this]() { return alarm_clock_.IsRinging() || phone_.IsSetupOpen() || updater_.IsBusy() || music_.IsBusy(); });
     }
 
     virtual AudioCodec *GetAudioCodec() override {
