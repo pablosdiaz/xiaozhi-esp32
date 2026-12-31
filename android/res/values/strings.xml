@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nombre">Asistente Celular</string>
-    <string name="permiso">Permite que tu asistente de voz abra aplicaciones y te lea la pantalla. Solo responde al asistente que vinculaste. Lo único que escribe y envía son los mensajes de WhatsApp que le dictes y confirmes.</string>
+    <string name="permiso">Permite que tu asistente de voz abra aplicaciones y te lea la pantalla. Solo responde al asistente que vinculaste. Lo único que escribe, envía o llama son los mensajes y llamadas de WhatsApp que le pidas y confirmes.</string>
 </resources>

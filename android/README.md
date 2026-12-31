@@ -1,8 +1,9 @@
 # Asistente Celular
 
 Aplicación para Android que deja que el asistente de voz abra aplicaciones, lea la pantalla, lea
-los mensajes sin leer y mande por WhatsApp los mensajes que el usuario dicta. Pensada para personas
-ciegas. Fuera de esos mensajes de WhatsApp, no toca, no escribe y no envía nada.
+los mensajes sin leer, mande por WhatsApp los mensajes que el usuario dicta y haga llamadas de
+WhatsApp en altavoz. Pensada para personas ciegas. Fuera de eso, no toca, no escribe y no envía
+nada.
 
 La idea viene de [esp32-phone-agent](https://github.com/opc007/esp32-phone-agent) y
 [orb-eye](https://github.com/EatTake/orb-eye). El código es propio, porque aquellos aceptan pedidos de
@@ -32,6 +33,9 @@ activar los permisos y vincular de nuevo.
   - Si no, busca el contacto entre los que tienen WhatsApp, abre el chat con el texto escrito y
     toca Enviar. Para eso el celular tiene que estar desbloqueado.
   - Solo dice "enviado" si el texto salió del cuadro de escribir.
+- **Llamar:** "llamá a Laura por WhatsApp". El asistente confirma a quién llama, empieza una
+  llamada de voz y pone el altavoz. El celular tiene que estar desbloqueado y hace falta el permiso
+  de contactos.
 - Funciona con WhatsApp y WhatsApp Business. Si WhatsApp cambia su pantalla, el envío desde el chat
   puede dejar de funcionar; la respuesta desde el aviso no depende de eso.
 

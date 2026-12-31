@@ -16,7 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Manda un mensaje de WhatsApp que el usuario dictó y confirmó. Si hay un aviso de ese chat, lo
+ * Hace llamadas de voz por WhatsApp, con el altavoz puesto, y manda mensajes que el usuario dictó y
+ * confirmó. Si hay un aviso de ese chat, lo
  * responde desde el aviso, lo que funciona aun con el celular bloqueado. Si no, abre el chat del
  * contacto con el texto escrito y toca Enviar.
  */
@@ -26,6 +27,13 @@ final class WhatsApp {
         "vnd.android.cursor.item/vnd.com.whatsapp.profile",
         "vnd.android.cursor.item/vnd.com.whatsapp.w4b.profile",
     };
+    /** Las filas que WhatsApp agrega a los contactos para llamar. */
+    private static final String[] LLAMADAS = {
+        "vnd.android.cursor.item/vnd.com.whatsapp.voip.call",
+        "vnd.android.cursor.item/vnd.com.whatsapp.w4b.voip.call",
+    };
+    private static final String[] ALTAVOZ = {"altavoz", "parlante", "speaker"};
+    private static final long ESPERA_LLAMADA_MS = 10000;
     private static final int MAX_TEXTO = 1500;
     private static final long ESPERA_CHAT_MS = 8000;
     private static final long ESPERA_ENVIO_MS = 4000;
@@ -53,7 +61,7 @@ final class WhatsApp {
         String respondido = MensajesService.responder(para, texto);
         if (respondido != null) return respondido;
 
-        Contacto contacto = buscar(servicio, para);
+        Contacto contacto = buscar(servicio, para, PERFILES, "escribirle");
         servicio.exigirDesbloqueado();
         Intent abrir = new Intent(Intent.ACTION_VIEW,
                 Uri.parse(Textos.enlaceWhatsApp(contacto.numero, texto)))
@@ -67,45 +75,110 @@ final class WhatsApp {
         return tocarEnviar(servicio, contacto, texto);
     }
 
+    /** Llama por WhatsApp a un contacto y pone el altavoz. */
+    static String llamar(ControlService servicio, String para) throws Servidor.Falla {
+        para = para.trim();
+        if (para.isEmpty()) throw new Servidor.Falla("Falta a quién llamar.");
+        Contacto contacto = buscar(servicio, para, LLAMADAS, "llamar");
+        servicio.exigirDesbloqueado();
+        Intent llamada = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.withAppendedPath(ContactsContract.Data.CONTENT_URI,
+                        String.valueOf(contacto.fila)), contacto.tipo)
+                .setPackage(contacto.paquete)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            servicio.startActivity(llamada);
+        } catch (RuntimeException e) {
+            throw new Servidor.Falla("WhatsApp no dejó empezar la llamada.");
+        }
+        long limite = SystemClock.uptimeMillis() + ESPERA_LLAMADA_MS;
+        while (SystemClock.uptimeMillis() < limite) {
+            SystemClock.sleep(300);
+            AccessibilityNodeInfo raiz = servicio.getRootInActiveWindow();
+            if (raiz == null || !contacto.paquete.contentEquals(
+                    ControlService.texto(raiz.getPackageName()))) {
+                continue;
+            }
+            AccessibilityNodeInfo altavoz = buscarAltavoz(raiz);
+            if (altavoz == null) continue;
+            if (altavoz.isCheckable() && altavoz.isChecked()) {
+                return "Llamando por WhatsApp a " + contacto.nombre + ", con el altavoz puesto.";
+            }
+            if (altavoz.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return "Llamando por WhatsApp a " + contacto.nombre + ", con el altavoz puesto.";
+            }
+            break;
+        }
+        return "Se pidió la llamada por WhatsApp a " + contacto.nombre + ", pero no se pudo poner "
+                + "el altavoz. Puede que la llamada no haya empezado: hay que revisar el celular.";
+    }
+
+    /** El botón de altavoz de la pantalla de llamada, por lo que dice para los lectores. */
+    private static AccessibilityNodeInfo buscarAltavoz(AccessibilityNodeInfo nodo) {
+        if (nodo == null) return null;
+        String descripcion = Textos.normalizar(
+                ControlService.texto(nodo.getContentDescription()).toString());
+        for (String palabra : ALTAVOZ) {
+            if (descripcion.contains(palabra) && nodo.isClickable()) return nodo;
+        }
+        for (int i = 0; i < nodo.getChildCount(); i++) {
+            AccessibilityNodeInfo encontrado = buscarAltavoz(nodo.getChild(i));
+            if (encontrado != null) return encontrado;
+        }
+        return null;
+    }
+
     private static final class Contacto {
         final String nombre;
         final String numero;
         final String paquete;
+        final long fila;
+        final String tipo;
 
-        Contacto(String nombre, String numero, String paquete) {
+        Contacto(String nombre, String numero, String paquete, long fila, String tipo) {
             this.nombre = nombre;
             this.numero = numero;
             this.paquete = paquete;
+            this.fila = fila;
+            this.tipo = tipo;
         }
     }
 
     /** WhatsApp anota en los contactos del celular cuáles tienen WhatsApp y con qué número. */
-    private static Contacto buscar(Context contexto, String para) throws Servidor.Falla {
+    private static Contacto buscar(Context contexto, String para, String[] tipos, String motivo)
+            throws Servidor.Falla {
         if (contexto.checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
-            throw new Servidor.Falla("No hay un aviso de " + para + " para responder, y para "
-                    + "escribirle a otros falta el permiso de contactos. Se activa en la aplicación "
-                    + "Asistente Celular, en el botón de contactos.");
+            throw new Servidor.Falla("Para " + motivo + " a alguien por WhatsApp falta el permiso "
+                    + "de contactos. Se activa en la aplicación Asistente Celular, en el botón de "
+                    + "contactos.");
         }
         List<Contacto> contactos = new ArrayList<>();
         List<String> nombres = new ArrayList<>();
         ContentResolver datos = contexto.getContentResolver();
         String[] columnas = {ContactsContract.Data.DISPLAY_NAME, ContactsContract.Data.DATA1,
-            ContactsContract.Data.MIMETYPE};
+            ContactsContract.Data.MIMETYPE, ContactsContract.Data._ID};
         try (Cursor fila = datos.query(ContactsContract.Data.CONTENT_URI, columnas,
-                ContactsContract.Data.MIMETYPE + " IN (?, ?)", PERFILES, null)) {
+                ContactsContract.Data.MIMETYPE + " IN (?, ?)", tipos, null)) {
             while (fila != null && fila.moveToNext()) {
                 String nombre = fila.getString(0);
                 String numero = Textos.numeroDeWhatsApp(fila.getString(1));
-                if (nombre == null || numero == null) continue;
-                String paquete = PERFILES[1].equals(fila.getString(2)) ? PAQUETES[1] : PAQUETES[0];
+                String tipo = fila.getString(2);
+                if (nombre == null) continue;
+                if (numero == null) {
+                    // Para llamar alcanza con la fila; el número solo sirve para distinguirlos
+                    if (tipos != LLAMADAS) continue;
+                    numero = "";
+                }
+                String paquete = tipos[1].equals(tipo) ? PAQUETES[1] : PAQUETES[0];
                 if (!instalada(contexto, paquete)) continue;
                 boolean repetido = false;
                 for (Contacto otro : contactos) {
-                    repetido |= otro.numero.equals(numero) && otro.nombre.equals(nombre);
+                    repetido |= !numero.isEmpty() && otro.numero.equals(numero)
+                            && otro.nombre.equals(nombre);
                 }
                 if (repetido) continue;
-                contactos.add(new Contacto(nombre, numero, paquete));
+                contactos.add(new Contacto(nombre, numero, paquete, fila.getLong(3), tipo));
                 nombres.add(nombre);
             }
         }
@@ -117,8 +190,10 @@ final class WhatsApp {
             StringBuilder lista = new StringBuilder("Hay varios contactos, preguntá cuál: ");
             for (int i = 0; i < hallados.size() && i < 6; i++) {
                 Contacto uno = contactos.get(hallados.get(i));
-                lista.append(i == 0 ? "" : ", ").append(uno.nombre)
-                        .append(" (termina en ").append(Textos.finalDe(uno.numero)).append(")");
+                lista.append(i == 0 ? "" : ", ").append(uno.nombre);
+                if (!uno.numero.isEmpty()) {
+                    lista.append(" (termina en ").append(Textos.finalDe(uno.numero)).append(")");
+                }
             }
             throw new Servidor.Falla(lista + ".");
         }

@@ -76,6 +76,8 @@ public class ControlService extends AccessibilityService implements Servidor.Acc
                 return MensajesService.leer("whatsapp".equals(dato));
             case "whatsapp":
                 return WhatsApp.enviar(this, dato);
+            case "llamar":
+                return WhatsApp.llamar(this, dato);
             default:
                 throw new Servidor.Falla(
                         "La aplicación del celular no conoce ese pedido: hay que actualizarla.");
