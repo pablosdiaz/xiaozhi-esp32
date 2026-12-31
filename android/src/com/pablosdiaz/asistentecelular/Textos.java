@@ -56,6 +56,28 @@ final class Textos {
         return "https://api.whatsapp.com/send?phone=" + numero + "&text=" + codificado;
     }
 
+    /**
+     * El número dictado, solo con cifras y un + adelante si lo tenía, o null si no parece un
+     * teléfono. Acepta espacios, guiones, puntos y paréntesis.
+     */
+    static String numeroDeTelefono(String dictado) {
+        if (dictado == null) return null;
+        String limpio = dictado.trim().replaceAll("[\\s\\-.()]", "");
+        String cifras = limpio.startsWith("+") ? limpio.substring(1) : limpio;
+        if (!cifras.matches("[0-9]{3,15}")) return null;
+        return limpio;
+    }
+
+    /** "3816616983" como "3 8 1 6 6 1 6 9 8 3", para que se lea cifra por cifra. */
+    static String cifras(String numero) {
+        StringBuilder dicho = new StringBuilder();
+        for (char c : numero.toCharArray()) {
+            if (dicho.length() > 0) dicho.append(' ');
+            dicho.append(c == '+' ? "más" : String.valueOf(c));
+        }
+        return dicho.toString();
+    }
+
     /** Los últimos 4 números, para distinguir dos contactos con el mismo nombre. */
     static String finalDe(String numero) {
         return numero.length() <= 4 ? numero : numero.substring(numero.length() - 4);

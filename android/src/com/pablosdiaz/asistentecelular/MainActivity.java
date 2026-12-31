@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
                 v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         boton(columna, "3. Permitir buscar contactos, para escribir por WhatsApp",
                 v -> requestPermissions(new String[] {Manifest.permission.READ_CONTACTS}, 1));
+        boton(columna, "4. Permitir llamar por teléfono",
+                v -> requestPermissions(new String[] {Manifest.permission.CALL_PHONE}, 2));
         boton(columna, "Si Android no deja activarlos: abrir los datos de la aplicación",
                 v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", getPackageName(), null))));
@@ -81,7 +83,8 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("¿Vincular con el asistente?")
                 .setMessage("Va a poder abrir aplicaciones, leer la pantalla y los mensajes de "
-                        + "este celular y mandar los WhatsApp que le dictes. Ese texto pasa por el "
+                        + "este celular, y mandar los WhatsApp y hacer las llamadas que le pidas. Ese "
+                        + "texto pasa por el "
                         + "servicio de inteligencia artificial del asistente. Aceptá solo si recién le dijiste «vincular celular».")
                 .setPositiveButton("Vincular", (d, b) -> {
                     Ajustes.guardar(this, clave);
@@ -96,9 +99,8 @@ public class MainActivity extends Activity {
         actualizar();
     }
 
-    private boolean contactos() {
-        return checkSelfPermission(Manifest.permission.READ_CONTACTS)
-                == PackageManager.PERMISSION_GRANTED;
+    private boolean permiso(String permiso) {
+        return checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void actualizar() {
@@ -106,7 +108,10 @@ public class MainActivity extends Activity {
         ControlService control = ControlService.activo;
         String texto = "Pantalla y aplicaciones: " + (control != null ? "activado" : "falta activar")
                 + "\nMensajes: " + (MensajesService.activo != null ? "activado" : "falta activar")
-                + "\nContactos: " + (contactos() ? "activado" : "falta activar")
+                + "\nContactos: " + (permiso(Manifest.permission.READ_CONTACTS) ? "activado"
+                                                                                 : "falta activar")
+                + "\nLlamadas: " + (permiso(Manifest.permission.CALL_PHONE) ? "activado"
+                                                                             : "falta activar")
                 + "\nAsistente: " + (vinculado ? "vinculado"
                         : "sin vincular. Decile «vincular celular»");
         if (vinculado && control != null && !control.escuchando()) {

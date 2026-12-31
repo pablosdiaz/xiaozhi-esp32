@@ -91,26 +91,33 @@ final class WhatsApp {
         } catch (RuntimeException e) {
             throw new Servidor.Falla("WhatsApp no dejó empezar la llamada.");
         }
-        long limite = SystemClock.uptimeMillis() + ESPERA_LLAMADA_MS;
+        if (ponerAltavoz(servicio, contacto.paquete, ESPERA_LLAMADA_MS)) {
+            return "Llamando por WhatsApp a " + contacto.nombre + ", con el altavoz puesto.";
+        }
+        return "Se pidió la llamada por WhatsApp a " + contacto.nombre + ", pero no se pudo poner "
+                + "el altavoz. Puede que la llamada no haya empezado: hay que revisar el celular.";
+    }
+
+    /**
+     * Toca el botón de altavoz de la pantalla de llamada si no está puesto. `paquete`: la app de la
+     * llamada, o null si puede ser cualquiera menos esta.
+     */
+    static boolean ponerAltavoz(ControlService servicio, String paquete, long esperaMs) {
+        long limite = SystemClock.uptimeMillis() + esperaMs;
         while (SystemClock.uptimeMillis() < limite) {
             SystemClock.sleep(300);
             AccessibilityNodeInfo raiz = servicio.getRootInActiveWindow();
-            if (raiz == null || !contacto.paquete.contentEquals(
-                    ControlService.texto(raiz.getPackageName()))) {
+            if (raiz == null) continue;
+            String app = ControlService.texto(raiz.getPackageName()).toString();
+            if (paquete != null ? !paquete.equals(app) : app.equals(servicio.getPackageName())) {
                 continue;
             }
             AccessibilityNodeInfo altavoz = buscarAltavoz(raiz);
             if (altavoz == null) continue;
-            if (altavoz.isCheckable() && altavoz.isChecked()) {
-                return "Llamando por WhatsApp a " + contacto.nombre + ", con el altavoz puesto.";
-            }
-            if (altavoz.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                return "Llamando por WhatsApp a " + contacto.nombre + ", con el altavoz puesto.";
-            }
-            break;
+            if (altavoz.isCheckable() && altavoz.isChecked()) return true;
+            return altavoz.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
-        return "Se pidió la llamada por WhatsApp a " + contacto.nombre + ", pero no se pudo poner "
-                + "el altavoz. Puede que la llamada no haya empezado: hay que revisar el celular.";
+        return false;
     }
 
     /** El botón de altavoz de la pantalla de llamada, por lo que dice para los lectores. */

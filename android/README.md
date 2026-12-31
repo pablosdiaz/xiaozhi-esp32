@@ -1,8 +1,8 @@
 # Asistente Celular
 
 Aplicación para Android que deja que el asistente de voz abra aplicaciones, lea la pantalla, lea
-los mensajes sin leer, mande por WhatsApp los mensajes que el usuario dicta y haga llamadas de
-WhatsApp en altavoz. Pensada para personas ciegas. Fuera de eso, no toca, no escribe y no envía
+los mensajes sin leer, mande por WhatsApp los mensajes que el usuario dicta y haga llamadas, por
+WhatsApp o por la línea, en altavoz. Pensada para personas ciegas. Fuera de eso, no toca, no escribe y no envía
 nada.
 
 La idea viene de [esp32-phone-agent](https://github.com/opc007/esp32-phone-agent) y
@@ -14,8 +14,8 @@ cualquiera que esté en la misma red.
 1. En GitHub, **Actions → Compilar asistente →** la última compilación de la rama. Bajar
    `asistente-celular-apk` (la aplicación) y `asistente` (el firmware).
 2. Instalar `asistente-celular.apk` en el celular. Hace falta Android 8 o posterior.
-3. Abrir **Asistente Celular** y activar los tres permisos (el de contactos sirve para escribirle a
-   alguien por WhatsApp). Si Android 13 o posterior no deja, tocar
+3. Abrir **Asistente Celular** y activar los permisos: el de contactos sirve para escribirle o
+   llamar a alguien por WhatsApp, y el de llamadas para llamar por la línea. Si Android 13 o posterior no deja, tocar
    "abrir los datos de la aplicación", después los tres puntos de arriba y **Permitir ajustes
    restringidos**.
 4. Decirle al asistente **«vincular celular»**, abrir en el navegador del celular la dirección que
@@ -36,7 +36,14 @@ activar los permisos y vincular de nuevo.
 - **Llamar:** "llamá a Laura por WhatsApp". El asistente confirma a quién llama, empieza una
   llamada de voz y pone el altavoz. El celular tiene que estar desbloqueado y hace falta el permiso
   de contactos.
-- Funciona con WhatsApp y WhatsApp Business. Si WhatsApp cambia su pantalla, el envío desde el chat
+- Funciona con WhatsApp y WhatsApp Business.
+
+## Llamadas por la línea
+
+"Llamá al 381 661 6983": el asistente repite el número cifra por cifra, llama por la línea del
+celular cuando el usuario dice que sí, y pone el altavoz. Hace falta el permiso de llamadas y el
+celular desbloqueado. Para números de emergencia, Android puede abrir el teléfono con el número
+marcado en vez de llamar: ahí hay que tocar llamar. Si WhatsApp cambia su pantalla, el envío desde el chat
   puede dejar de funcionar; la respuesta desde el aviso no depende de eso.
 
 ## Seguridad

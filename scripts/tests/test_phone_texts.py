@@ -22,6 +22,11 @@ ok(Textos.mismo("  hola   que\ntal ","hola que tal")&&!Textos.mismo("Mensaje","h
 ok(Textos.finalDe("5493816616983").equals("6983"),"fin");
 ok(Textos.buscar(java.util.List.of("Laura Albornoz","Lautaro","Mamá"),"laura").equals(java.util.List.of(0)),"buscar");
 ok(Textos.buscar(java.util.List.of("Laura Albornoz","Lautaro"),"lau").size()==2,"varios");
+ok("3816616983".equals(Textos.numeroDeTelefono(" 381 661-6983 ")),"tel");
+ok("+5493816616983".equals(Textos.numeroDeTelefono("+54 9 (381) 661.6983")),"tel+");
+ok("911".equals(Textos.numeroDeTelefono("911")),"corto");
+ok(Textos.numeroDeTelefono("12")==null&&Textos.numeroDeTelefono("381 abc")==null&&Textos.numeroDeTelefono("+")==null&&Textos.numeroDeTelefono("1234567890123456")==null&&Textos.numeroDeTelefono("3+81")==null&&Textos.numeroDeTelefono(null)==null,"mal");
+ok(Textos.cifras("+543").equals("más 5 4 3"),"cifras");
 System.out.println("OK");}}
 '''
 
