@@ -1,5 +1,7 @@
 package com.pablosdiaz.asistentecelular;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +34,40 @@ final class Textos {
         }
         if (!iguales.isEmpty()) return iguales;
         return empiezan.isEmpty() ? contienen : empiezan;
+    }
+
+    /** El número de "5493816616983@s.whatsapp.net", o null si no es de una persona. */
+    static String numeroDeWhatsApp(String dato) {
+        if (dato == null) return null;
+        int arroba = dato.indexOf('@');
+        if (arroba < 0 || !dato.substring(arroba).equals("@s.whatsapp.net")) return null;
+        String numero = dato.substring(0, arroba);
+        return numero.matches("[0-9]{8,15}") ? numero : null;
+    }
+
+    static String enlaceWhatsApp(String numero, String texto) {
+        String codificado;
+        try {
+            // URLEncoder pone + en los espacios, que WhatsApp mostraría tal cual
+            codificado = URLEncoder.encode(texto, "UTF-8").replace("+", "%20");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);  // UTF-8 siempre existe
+        }
+        return "https://api.whatsapp.com/send?phone=" + numero + "&text=" + codificado;
+    }
+
+    /** Los últimos 4 números, para distinguir dos contactos con el mismo nombre. */
+    static String finalDe(String numero) {
+        return numero.length() <= 4 ? numero : numero.substring(numero.length() - 4);
+    }
+
+    /** Si el texto del cuadro de WhatsApp es el que se dictó, sin contar espacios de más. */
+    static boolean mismo(String escrito, String texto) {
+        return espacios(escrito).equals(espacios(texto));
+    }
+
+    private static String espacios(String texto) {
+        return texto.trim().replaceAll("\\s+", " ");
     }
 
     static String recortar(String texto, int maximo) {

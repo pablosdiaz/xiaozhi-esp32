@@ -73,14 +73,16 @@ public class ControlService extends AccessibilityService implements Servidor.Acc
             case "pantalla":
                 return leerPantalla();
             case "mensajes":
-                return MensajesService.leer();
+                return MensajesService.leer("whatsapp".equals(dato));
+            case "whatsapp":
+                return WhatsApp.enviar(this, dato);
             default:
                 throw new Servidor.Falla(
                         "La aplicación del celular no conoce ese pedido: hay que actualizarla.");
         }
     }
 
-    private void exigirDesbloqueado() throws Servidor.Falla {
+    void exigirDesbloqueado() throws Servidor.Falla {
         boolean encendida = getSystemService(PowerManager.class).isInteractive();
         if (!encendida || getSystemService(KeyguardManager.class).isKeyguardLocked()) {
             throw new Servidor.Falla(

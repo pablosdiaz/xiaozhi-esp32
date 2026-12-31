@@ -123,7 +123,8 @@ Conexión en el conector J1, numerado según el esquema de Waveshare:
 
 `self.phone.open_app`, `self.phone.read_screen` y `self.phone.read_messages` abren aplicaciones, leen
 la pantalla y leen los mensajes sin leer de un celular con la aplicación de la carpeta `android/`.
-Todavía no toca, no escribe y no envía nada. `self.phone.setup` ("vincular celular") abre durante 10
+`self.phone.whatsapp_send` responde o escribe por WhatsApp un mensaje que el usuario dictó, después
+de que el asistente lo repite y el usuario confirma. `self.phone.setup` ("vincular celular") abre durante 10
 minutos una página para vincularlo; ver `android/README.md`.
 
 El celular tiene que estar en el mismo wifi o compartir su conexión con la placa. Lo que se lee pasa

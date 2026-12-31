@@ -18,7 +18,7 @@ final class Servidor {
     static final int PUERTO = 7345;
     private static final int ESPERA_MS = 4000;
     private static final int MAX_CABECERA = 4096;
-    private static final int MAX_PEDIDO = 2048;
+    private static final int MAX_PEDIDO = 4096;
 
     interface Acciones {
         /** Devuelve el texto para el asistente. */

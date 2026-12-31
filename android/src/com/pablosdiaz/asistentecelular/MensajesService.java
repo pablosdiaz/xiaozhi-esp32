@@ -1,6 +1,9 @@
 package com.pablosdiaz.asistentecelular;
 
 import android.app.Notification;
+import android.app.PendingIntent;
+import android.app.RemoteInput;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.service.notification.NotificationListenerService;
@@ -10,7 +13,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Lee los mensajes que están sin leer en los avisos. No los guarda, no los borra ni responde. */
+/**
+ * Lee los mensajes que están sin leer en los avisos y responde los de WhatsApp cuando el usuario lo
+ * pide. No los guarda ni los borra.
+ */
 public class MensajesService extends NotificationListenerService {
     private static final int MAX_CHATS = 5;
     private static final int MAX_POR_CHAT = 5;
@@ -28,8 +34,8 @@ public class MensajesService extends NotificationListenerService {
         activo = null;
     }
 
-    static String leer() throws Servidor.Falla {
-        MensajesService servicio = activo;
+    private static StatusBarNotification[] avisos(MensajesService servicio)
+            throws Servidor.Falla {
         StatusBarNotification[] avisos = null;
         try {
             if (servicio != null) avisos = servicio.getActiveNotifications();
@@ -40,15 +46,78 @@ public class MensajesService extends NotificationListenerService {
             throw new Servidor.Falla("Falta el permiso para leer mensajes. Se activa en la "
                     + "aplicación Asistente Celular, en el botón de leer mensajes.");
         }
+        return avisos;
+    }
+
+    static String leer(boolean soloWhatsApp) throws Servidor.Falla {
+        MensajesService servicio = activo;
+        StatusBarNotification[] avisos = avisos(servicio);
         Arrays.sort(avisos, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
         List<String> chats = new ArrayList<>();
         for (StatusBarNotification aviso : avisos) {
+            if (soloWhatsApp && !WhatsApp.esWhatsApp(aviso.getPackageName())) continue;
             String chat = describir(servicio, aviso);
             if (chat != null && !chats.contains(chat)) chats.add(chat);
             if (chats.size() == MAX_CHATS) break;
         }
-        if (chats.isEmpty()) return "No hay mensajes sin leer en los avisos del celular.";
+        if (chats.isEmpty()) {
+            return soloWhatsApp ? "No hay mensajes de WhatsApp sin leer."
+                                : "No hay mensajes sin leer en los avisos del celular.";
+        }
         return Textos.recortar(String.join("\n", chats), MAX_TEXTO);
+    }
+
+    /**
+     * Responde desde el aviso de WhatsApp de ese chat, si hay uno solo que coincida. Devuelve null
+     * si no hay ninguno, para que se escriba desde el chat.
+     */
+    static String responder(String para, String texto) throws Servidor.Falla {
+        MensajesService servicio = activo;
+        if (servicio == null) return null;
+        List<String> chats = new ArrayList<>();
+        List<Notification.Action> respuestas = new ArrayList<>();
+        for (StatusBarNotification aviso : avisos(servicio)) {
+            Notification notificacion = aviso.getNotification();
+            if (!WhatsApp.esWhatsApp(aviso.getPackageName())
+                    || (notificacion.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
+                continue;
+            }
+            Notification.Action respuesta = accionDeResponder(notificacion);
+            if (respuesta == null) continue;
+            Bundle extras = notificacion.extras;
+            CharSequence grupo = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+            String chat = ControlService.texto(grupo != null ? grupo
+                    : extras.getCharSequence(Notification.EXTRA_TITLE)).toString();
+            if (chat.isEmpty() || chats.contains(chat)) continue;
+            chats.add(chat);
+            respuestas.add(respuesta);
+        }
+        List<Integer> hallados = Textos.buscar(chats, para);
+        if (hallados.size() != 1) return null;
+        Notification.Action respuesta = respuestas.get(hallados.get(0));
+        Bundle resultado = new Bundle();
+        for (RemoteInput entrada : respuesta.getRemoteInputs()) {
+            resultado.putCharSequence(entrada.getResultKey(), texto);
+        }
+        Intent datos = new Intent();
+        RemoteInput.addResultsToIntent(respuesta.getRemoteInputs(), datos, resultado);
+        try {
+            respuesta.actionIntent.send(servicio, 0, datos);
+        } catch (PendingIntent.CanceledException e) {
+            return null;  // El aviso ya no está: se escribe desde el chat
+        }
+        return "Respondido por WhatsApp a " + chats.get(hallados.get(0)) + ".";
+    }
+
+    private static Notification.Action accionDeResponder(Notification notificacion) {
+        if (notificacion.actions == null) return null;
+        for (Notification.Action accion : notificacion.actions) {
+            RemoteInput[] entradas = accion.getRemoteInputs();
+            if (entradas != null && entradas.length > 0 && accion.actionIntent != null) {
+                return accion;
+            }
+        }
+        return null;
     }
 
     /** null si el aviso no es de un mensaje. */

@@ -138,7 +138,7 @@ class PhoneLinkTest(unittest.TestCase):
 
     def test_bad_http(self):
         self.assertEqual(self.http("/")[0], 404)
-        self.assertEqual(self.http("/orden", b"x" * 2100)[0], 400)
+        self.assertEqual(self.http("/orden", b"x" * 4200)[0], 400)
         self.assertEqual(self.ask("eco\nsigue"), "ok\nsigue")
 
 
