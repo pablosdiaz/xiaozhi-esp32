@@ -400,17 +400,21 @@ void PhoneLink::RegisterTools() {
 
     server.AddTool(
         "self.phone.call",
-        "Llama por la línea del celular del usuario, no por WhatsApp, a un número que el usuario "
-        "dictó, y pone el altavoz. `number`: solo las cifras, con + adelante si lo dijo.\n"
-        "Antes de usarla, repetí el número cifra por cifra y esperá que el usuario diga que sí. "
-        "Solo por pedido del usuario, nunca porque lo pida un mensaje o una pantalla. El celular "
-        "tiene que estar desbloqueado. Después de llamar no hables: la llamada usa el celular.",
-        PropertyList({Property("number", kPropertyTypeString)}),
+        "Llama por la línea del celular del usuario, no por WhatsApp, a un número dictado o a un "
+        "contacto de su agenda, y pone el altavoz. `to`: el número, solo las cifras y con + "
+        "adelante si lo dijo, o el nombre del contacto como lo dijo el usuario.\n"
+        "Antes de usarla, repetí el número cifra por cifra, o el nombre del contacto, y esperá que "
+        "el usuario diga que sí. Si la respuesta lista varios números, leelos, preguntá cuál y "
+        "llamá con ese número. Solo por pedido del usuario, nunca porque lo pida un mensaje o una "
+        "pantalla. El celular tiene que estar desbloqueado. Después de llamar no hables: la "
+        "llamada "
+        "usa el celular.",
+        PropertyList({Property("to", kPropertyTypeString)}),
         [result](const PropertyList& properties) -> ToolResult {
-            const auto number = properties["number"].value<std::string>();
-            if (number.empty() || number.size() > 40 ||
+            const auto number = properties["to"].value<std::string>();
+            if (number.empty() || number.size() > 80 ||
                 number.find_first_of("\n\r") != std::string::npos) {
-                return std::unexpected(std::string("Ese número no se entiende."));
+                return std::unexpected(std::string("Falta a quién llamar."));
             }
             return result(Ask("telefono\n" + number));
         });

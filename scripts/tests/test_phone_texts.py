@@ -27,6 +27,7 @@ ok("+5493816616983".equals(Textos.numeroDeTelefono("+54 9 (381) 661.6983")),"tel
 ok("911".equals(Textos.numeroDeTelefono("911")),"corto");
 ok(Textos.numeroDeTelefono("12")==null&&Textos.numeroDeTelefono("381 abc")==null&&Textos.numeroDeTelefono("+")==null&&Textos.numeroDeTelefono("1234567890123456")==null&&Textos.numeroDeTelefono("3+81")==null&&Textos.numeroDeTelefono(null)==null,"mal");
 ok(Textos.cifras("+543").equals("más 5 4 3"),"cifras");
+ok(Textos.mismoTelefono("+5493816616983","3816616983")&&!Textos.mismoTelefono("3816616983","3816616984")&&!Textos.mismoTelefono("911","911"),"mismoTel");
 System.out.println("OK");}}
 '''
 

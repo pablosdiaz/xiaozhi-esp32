@@ -40,9 +40,10 @@ activar los permisos y vincular de nuevo.
 
 ## Llamadas por la línea
 
-"Llamá al 381 661 6983": el asistente repite el número cifra por cifra, llama por la línea del
-celular cuando el usuario dice que sí, y pone el altavoz. Hace falta el permiso de llamadas y el
-celular desbloqueado. Para números de emergencia, Android puede abrir el teléfono con el número
+"Llamá al 381 661 6983" o "llamá a Laura Albornoz": el asistente repite el número cifra por cifra, o
+el nombre, llama por la línea del celular cuando el usuario dice que sí, y pone el altavoz. Si el
+contacto tiene varios números, pregunta cuál. Hace falta el permiso de llamadas (y el de contactos
+para llamar por el nombre) y el celular desbloqueado. Para números de emergencia, Android puede abrir el teléfono con el número
 marcado en vez de llamar: ahí hay que tocar llamar. Si WhatsApp cambia su pantalla, el envío desde el chat
   puede dejar de funcionar; la respuesta desde el aviso no depende de eso.
 

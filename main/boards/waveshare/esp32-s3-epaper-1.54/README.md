@@ -125,7 +125,8 @@ Conexión en el conector J1, numerado según el esquema de Waveshare:
 la pantalla y leen los mensajes sin leer de un celular con la aplicación de la carpeta `android/`.
 `self.phone.whatsapp_send` responde o escribe por WhatsApp un mensaje que el usuario dictó, después
 de que el asistente lo repite y el usuario confirma. `self.phone.whatsapp_call` llama por WhatsApp a
-un contacto y pone el altavoz; `self.phone.call`, lo mismo por la línea a un número dictado.
+un contacto y pone el altavoz; `self.phone.call`, lo mismo por la línea a un número dictado o a un
+contacto de la agenda.
 `self.phone.setup` ("vincular celular") abre durante 10
 minutos una página para vincularlo; ver `android/README.md`.
 

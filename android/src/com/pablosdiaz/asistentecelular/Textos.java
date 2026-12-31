@@ -68,6 +68,14 @@ final class Textos {
         return limpio;
     }
 
+    /** Si dos números de la agenda son el mismo, aunque uno tenga el código del país. */
+    static boolean mismoTelefono(String a, String b) {
+        String x = a.replace("+", "");
+        String y = b.replace("+", "");
+        int largo = Math.min(Math.min(x.length(), y.length()), 8);
+        return x.endsWith(y.substring(y.length() - largo)) && largo >= 6;
+    }
+
     /** "3816616983" como "3 8 1 6 6 1 6 9 8 3", para que se lea cifra por cifra. */
     static String cifras(String numero) {
         StringBuilder dicho = new StringBuilder();
