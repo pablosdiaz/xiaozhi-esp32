@@ -90,7 +90,7 @@ inline std::vector<size_t> Find(const std::vector<std::string>& songs, std::stri
 }
 
 inline void Shuffle(std::vector<size_t>& order, uint32_t seed) {
-    std::mt19937 random(seed);
+    std::minstd_rand random(seed);  // Small: std::mt19937 needs 2.5 KB of stack
     std::shuffle(order.begin(), order.end(), random);
 }
 
