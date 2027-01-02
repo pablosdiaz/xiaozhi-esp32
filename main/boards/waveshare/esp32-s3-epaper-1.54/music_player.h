@@ -2,6 +2,7 @@
 
 #include <driver/gpio.h>
 #include <esp_timer.h>
+#include <sdmmc_cmd.h>
 #include <freertos/FreeRTOS.h>
 
 #include <atomic>
@@ -10,7 +11,6 @@
 #include <vector>
 
 class CustomLcdDisplay;
-struct sdmmc_card_t;
 
 // Plays the MP3 songs of the micro SD card when the user asks ("poné música", "poné Soda
 // Stereo"). The music stops as soon as a conversation starts or a button is pressed, and can go
